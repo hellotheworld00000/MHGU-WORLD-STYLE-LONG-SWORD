@@ -240,17 +240,25 @@ static u32 *sip_bank(void *a,unsigned n)
     u32 *bank=res?(u32 *)word(res,0x64):0;
     return bank&&bank[0]==0x00544d4c?bank:0;
 }
+static unsigned sip_motion_ok(void *a)
+{
+    unsigned act=u16(a,ACTION), mot=u16(a,MOTION);
+    return act==85||act==87||
+           mot==0x530||mot==0x531||
+           mot==2006||mot==2007||
+           mot==5048||mot==5049;
+}
 static unsigned sip_active(void *a)
 {
     if(a!=sip.actor||byte(a,AREA)!=sip.area||u16(a,STATE)!=1||u16(a,9504)!=sip.id||
        (byte(a,DRAWN)&1)||(word(a,AIR)&0x400)||(int16_t)u16(a,HP)<=0)return 0;
-    unsigned act=u16(a,ACTION), mot=u16(a,MOTION);
-    return (act==85||act==87)&&(mot==0x530||mot==0x531);
+    return sip_motion_ok(a);
 }
 static unsigned sip_transition(void *a)
 {
-    return sip.actor==a && sip.area==byte(a,AREA)&&u16(a,STATE)==1 &&
-        (u16(a,ACTION)==85||u16(a,ACTION)==87)&&u16(a,9504)==sip.id;
+    if(a!=sip.actor||byte(a,AREA)!=sip.area||u16(a,STATE)!=1||u16(a,9504)!=sip.id||
+       (byte(a,DRAWN)&1)||(word(a,AIR)&0x400)||(int16_t)u16(a,HP)<=0)return 0;
+    return sip_motion_ok(a);
 }
 static void sip_settle(void *a)
 {
@@ -387,10 +395,10 @@ static u32 sip_update(void *a,u32 b,u32 c,u32 d,NativeCall orig,MLObservation *o
         ++submitting;virtual_request(a,1,6,12);--submitting;
         if(!sip_active(a)){sip.actor=0;return 0;}
     }
-    if(!sip.part&&u16(a,ACTION)==85)sip.last_hp=u16(a,HP);
+    if(!sip.part&&(u16(a,ACTION)==85||u16(a,MOTION)==0x530||u16(a,MOTION)==2006||u16(a,MOTION)==5048))sip.last_hp=u16(a,HP);
     if(sip.part&&o->animation_frame>=115.f&&o->magnitude>=50&&sip.weight>.55f)sip.resume=5;
     u32 result=orig(a,b,c,d);
     if(!sip_transition(a)){sip.actor=0;return result;}
-    if(u16(a,ACTION)==87&&(!sip.part||o->animation_frame<=2.f))sip_settle(a);
+    if((u16(a,ACTION)==87||u16(a,MOTION)==0x531||u16(a,MOTION)==2007||u16(a,MOTION)==5049)&&(!sip.part||o->animation_frame<=2.f))sip_settle(a);
     return result;
 }
