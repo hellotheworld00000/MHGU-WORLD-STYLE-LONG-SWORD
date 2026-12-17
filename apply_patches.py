@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Apply exact targeted patches to moveset.h, gu_adapter.c, and world_core.c.
 
-This script fails loudly if any expected snippet is missing (or not unique),
-so it can never silently corrupt source files.
+Safe to re-run on an already-patched repo (idempotent).
+Fails loudly if an expected snippet is missing or not unique.
 """
 from pathlib import Path
 import sys
@@ -42,7 +42,24 @@ def main() -> None:
         "         ((raw&0x509)?ML_UI:0);",
     )
 
-    # 3. world_core.c: clear legacy WKeys waiting/ready state on exit/get-up/sheathed states
+    # 3. gu_adapter.c: allow sip_bind to intercept motion 2006/2007 even during SP mode
+    #    (where part 1 / 2007 may be bound directly or without prior sip.actor/part=0 session)
+    replace_once(
+        "gu_adapter.c",
+        "    if(!layer && (motion==2006 || motion==2007) && local_guild(a) &&\n"
+        "       !(byte(a,DRAWN)&1) && u16(a,STATE)==1 &&\n"
+        "       ((motion==2006&&u16(a,ACTION)==85) ||\n"
+        "        (motion==2007&&a==sip.actor&&!sip.part&&sip.id==u16(a,9504)&&sip.area==byte(a,AREA))))\n"
+        "        return sip_bind(a,motion,flags,blend,start,speed);",
+        "    if(!layer && (motion==2006 || motion==2007) && local_guild(a) &&\n"
+        "       !(byte(a,DRAWN)&1) && u16(a,STATE)==1 &&\n"
+        "       ((motion==2006 && (u16(a,ACTION)==85 || sip_kind(u16(a,9504)))) ||\n"
+        "        (motion==2007 && ((a==sip.actor && sip.id==u16(a,9504) && sip.area==byte(a,AREA)) ||\n"
+        "                          u16(a,ACTION)==87 || sip_kind(u16(a,9504))))))\n"
+        "        return sip_bind(a,motion,flags,blend,start,speed);",
+    )
+
+    # 4. world_core.c: clear legacy WKeys waiting/ready state on exit/get-up/sheathed states
     replace_once(
         "world_core.c",
         "    if(!o->alive||(!o->drawn&&!round_evade&&s->move!=W_SHEATHE_END)||!o->resources_ready){if(!s->move){s->controls=(WControls){0};return d;}d=combine(d,w_leave(s));d.kind=W_ABORT;return d;}",
@@ -55,7 +72,7 @@ def main() -> None:
         "    }",
     )
 
-    # 4. world_core.c: also skip w_keys_tick while ML_UI (ZL/L) is held
+    # 5. world_core.c: also skip w_keys_tick while ML_UI (ZL/L) is held
     replace_once(
         "world_core.c",
         "    w_keys_tick(&s->keys,b);",
