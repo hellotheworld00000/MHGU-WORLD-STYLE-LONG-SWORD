@@ -193,15 +193,19 @@ static void world_guild_chords(WState *s,unsigned held,const uint32_t *permissio
 static WDecision world_command_step(WState *s,const WObservation *o,unsigned source,const WEvent *event)
 {
     const MLObservation *b=&o->base;
+    unsigned ui_held=(b->held&ML_UI)!=0;
     unsigned raw_held=b->held&~ML_UI;
-    /* While ZL/L/UI modifier (ML_UI) is held, bypass custom gesture VM and clear
-     * buffered commands so Hunter Art combos (ZL+X/Y/B/A) never misfire an attack. */
-    if(b->held&ML_UI){
+    /* While ZL/L/UI modifier (ML_UI) is held, clear buffered inputs and skip
+     * new gesture/command queries, but NEVER skip active move exit checks so
+     * attacking then holding ZL never freezes the hunter in place. */
+    if(ui_held){
         w_controls_clear(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held);
         s->gu_chord_wait=0;
         s->queued=0;
-        s->input_motion=0;
-        return (WDecision){0};
+        if(!s->move){
+            s->input_motion=0;
+            return (WDecision){0};
+        }
     }
     unsigned idle=!s->move&&(o->state==1||o->state==2)&&b->native_action<=5&&o->grounded;
     unsigned air_spirit=!s->move&&o->state==16&&
@@ -215,10 +219,10 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
         else{
             if(b->simulation_delta>0&&b->simulation_delta<30)
                 s->air_sheathe_buffer-=b->simulation_delta/60;
-            if(!o->grounded&&raw_held==(ML_R|ML_B)&&s->air_sheathe_held!=(ML_R|ML_B))
+            if(!o->grounded&&!ui_held&&raw_held==(ML_R|ML_B)&&s->air_sheathe_held!=(ML_R|ML_B))
                 s->air_sheathe_buffer=.35f;
         }
-        s->air_sheathe_held=raw_held;
+        s->air_sheathe_held=ui_held?0:raw_held;
     }
     if(!s->move){
         source=w_guild_source(o->state,b->native_action,b->motion);
@@ -247,12 +251,14 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     if(s->input_motion!=b->motion){w_controls_bind(&s->controls);s->input_motion=b->motion;s->gu_chord_wait=0;}
     /* A short R+B tap can end before the two Foresight cancel windows.
      * Latch only a fresh chord; the source timeline still decides entry. */
-    unsigned sheath_edge=raw_held==(ML_R|ML_B)&&
+    unsigned sheath_edge=!ui_held&&raw_held==(ML_R|ML_B)&&
         !(s->controls.buttons[2].raw&&s->controls.buttons[3].raw);
-    w_controls_tick(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held,
-        b->simulation_delta/60,permission,direction,b->magnitude>=50,facing,facing);
-    if(!s->move)world_guild_chords(s,raw_held,permission);
-    else s->gu_chord_wait=0;
+    if(!ui_held){
+        w_controls_tick(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held,
+            b->simulation_delta/60,permission,direction,b->magnitude>=50,facing,facing);
+        if(!s->move)world_guild_chords(s,raw_held,permission);
+        else s->gu_chord_wait=0;
+    }
     float frame=b->animation_frame;
     if(s->main_source&&(b->motion_finished||frame>=w_clip(source)->length-1)){
         unsigned main=s->main_source;s->main_source=0;
@@ -261,8 +267,10 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     if(s->move==W_SHEATHE){
         if(event&&event->phase==1&&b->simulation_delta>0&&b->simulation_delta<30)
             s->hold_seconds+=b->simulation_delta/60;
-        if(w_controls_query(&s->controls,39,1,0))return enter(s,o,W_BIG,ML_R);
-        if(w_controls_query(&s->controls,25,1,0))return enter(s,o,W_SMALL,ML_X);
+        if(!ui_held){
+            if(w_controls_query(&s->controls,39,1,0))return enter(s,o,W_BIG,ML_R);
+            if(w_controls_query(&s->controls,25,1,0))return enter(s,o,W_SMALL,ML_X);
+        }
         if(s->hold_seconds>=3.5f)return enter(s,o,W_SHEATHE_END,0);
         return (WDecision){0};
     }
@@ -278,12 +286,14 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     }
     if(s->move==W_AIR){
         if(o->grounded&&frame>0)return enter(s,o,W_LAND,0);
-        WGroundQuery air={.s=s,.o=o};
-        int next=world_query_node(&air,56);
-        if(next==58){
-            WDecision cut=enter(s,o,W_DOWN,ML_R|ML_X|ML_A);
-            cut.manual_helm=1;
-            return cut;
+        if(!ui_held){
+            WGroundQuery air={.s=s,.o=o};
+            int next=world_query_node(&air,56);
+            if(next==58){
+                WDecision cut=enter(s,o,W_DOWN,ML_R|ML_X|ML_A);
+                cut.manual_helm=1;
+                return cut;
+            }
         }
         /* The GU air pose has no slash collider; finish the released-input
          * route with an actual downward swing after the manual input window. */
@@ -296,50 +306,59 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
         return (WDecision){0};
     }
     if(!s->move&&(source==149||source==154)){
-        if(w_controls_query(&s->controls,24,1,0))return enter(s,o,W_SHEATHE,ML_R|ML_B);
-        if(w_controls_query(&s->controls,60,1,0))
-            return enter(s,o,W_FORESIGHT,ML_R|ML_A);
-        if(w_controls_query(&s->controls,53,1,0))return enter(s,o,W_THRUST,ML_R|ML_X);
+        if(!ui_held){
+            if(w_controls_query(&s->controls,24,1,0))return enter(s,o,W_SHEATHE,ML_R|ML_B);
+            if(w_controls_query(&s->controls,60,1,0))
+                return enter(s,o,W_FORESIGHT,ML_R|ML_A);
+            if(w_controls_query(&s->controls,53,1,0))return enter(s,o,W_THRUST,ML_R|ML_X);
+        }
         return (WDecision){0};
     }
     unsigned node=s->move==W_GROUND?s->ground_node:world_source_node(source);
     if(!s->move && source==107 && w_spirit_upper(b->native_action,o->previous_weapon_action))
         node=38;
-    if(node==0xffff||!o->grounded)return (WDecision){0};
-    if(s->move==W_FORESIGHT){
-        if(sheath_edge&&frame>=13&&frame<90){
-            s->queued=W_SHEATHE;s->queue_until=frame<47?47:160;
+    if(node==0xffff||!o->grounded){
+        if(s->move&&(b->motion_finished||frame>=w_clip(source)->length-1)){
+            WDecision d=w_leave(s);d.kind=W_IDLE;return d;
         }
-        if(s->queued==W_SHEATHE){
-            if(frame>=s->queue_until||(raw_held&(ML_X|ML_A|ML_Y|ML_ZR)))s->queued=0;
-            else if(input_stage(event,WI_SHEATHE)==3)return ground_enter(s,o,61,ML_R|ML_B);
+        return (WDecision){0};
+    }
+    if(!ui_held){
+        if(s->move==W_FORESIGHT){
+            if(sheath_edge&&frame>=13&&frame<90){
+                s->queued=W_SHEATHE;s->queue_until=frame<47?47:160;
+            }
+            if(s->queued==W_SHEATHE){
+                if(frame>=s->queue_until||(raw_held&(ML_X|ML_A|ML_Y|ML_ZR)))s->queued=0;
+                else if(input_stage(event,WI_SHEATHE)==3)return ground_enter(s,o,61,ML_R|ML_B);
+            }
         }
-    }
-    WGroundQuery query={.s=s,.o=o};
-    /* Shared weapon-ground special-sheathe transition, before local links.
-     * Its own TIML command permission still owns both buffering and entry. */
-    if(node!=0&&node!=64&&node!=65&&world_property(&query,11))
-        return ground_enter(s,o,61,ML_R|ML_B);
-    int next=world_query_node(&query,node);
-    if(next>=0){
-        WDecision d=world_route(s,o,(unsigned)next);
-        if(d.kind!=W_KEEP)return d;
-    }
-    unsigned spirit_roll=!s->move && o->state==16 &&
-        w_spirit_ground_roll(source,b->native_action,o->previous_weapon_action);
-    if((s->move||spirit_roll)&&event&&((event->input[0]>>8)&3)==3&&
-       w_controls_query(&s->controls,17,0,0)){
-        unsigned side_roll=spirit_roll||s->move==W_GROUND||s->move==W_LAND||
-            s->move==W_THRUST||s->move==W_FORESIGHT||s->move==W_BIG;
-        WDecision d=w_leave(s);d.kind=W_ROLL;
-        if(o->drawn && world_attack_back(b)){
-            d.slot=WORLD_BACK_ROLL_SLOT;
-            d.heading=b->heading;
-        }else if(o->drawn && side_roll && b->magnitude>=50 && (facing==1 || facing==3)){
-            d.native_action=facing==3?14:13;
-            d.heading=b->heading;
-        }else d.heading=b->magnitude>=50?b->input_heading:b->heading;
-        return d;
+        WGroundQuery query={.s=s,.o=o};
+        /* Shared weapon-ground special-sheathe transition, before local links.
+         * Its own TIML command permission still owns both buffering and entry. */
+        if(node!=0&&node!=64&&node!=65&&world_property(&query,11))
+            return ground_enter(s,o,61,ML_R|ML_B);
+        int next=world_query_node(&query,node);
+        if(next>=0){
+            WDecision d=world_route(s,o,(unsigned)next);
+            if(d.kind!=W_KEEP)return d;
+        }
+        unsigned spirit_roll=!s->move && o->state==16 &&
+            w_spirit_ground_roll(source,b->native_action,o->previous_weapon_action);
+        if((s->move||spirit_roll)&&event&&((event->input[0]>>8)&3)==3&&
+           w_controls_query(&s->controls,17,0,0)){
+            unsigned side_roll=spirit_roll||s->move==W_GROUND||s->move==W_LAND||
+                s->move==W_THRUST||s->move==W_FORESIGHT||s->move==W_BIG;
+            WDecision d=w_leave(s);d.kind=W_ROLL;
+            if(o->drawn && world_attack_back(b)){
+                d.slot=WORLD_BACK_ROLL_SLOT;
+                d.heading=b->heading;
+            }else if(o->drawn && side_roll && b->magnitude>=50 && (facing==1 || facing==3)){
+                d.native_action=facing==3?14:13;
+                d.heading=b->heading;
+            }else d.heading=b->magnitude>=50?b->input_heading:b->heading;
+            return d;
+        }
     }
     if(s->move&&(b->motion_finished||frame>=w_clip(source)->length-1)){
         WDecision d=w_leave(s);d.kind=W_IDLE;return d;
