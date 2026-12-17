@@ -8,6 +8,16 @@ typedef struct {
     uint32_t previous_queries[5],permission[8];
 } WControls;
 
+static inline void w_controls_clear(WControls *s,unsigned actor,unsigned epoch,unsigned sample,unsigned held)
+{
+    *s=(WControls){.actor=actor,.epoch=epoch,.sample=sample,.initialized=1};
+    for(unsigned i=0;i<4;++i){
+        WButton *b=s->buttons+i;
+        b->raw=b->previous=b->held=(held>>i)&1;
+        b->wait_seconds=i==2?.10f:i<2?.07f:0;
+    }
+}
+
 static inline void w_controls_tick(WControls *s,unsigned actor,unsigned epoch,unsigned sample,
     unsigned held,float seconds,const uint32_t *permission,const float *direction,
     unsigned stick,unsigned face_direction,unsigned roll_direction)

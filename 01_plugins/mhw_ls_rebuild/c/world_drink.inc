@@ -104,7 +104,7 @@ static const SipPose drink_keys[] = {
     { 10,{ 38,16,24, -2},{ 31,  5,-51},-122,{-44, 36,-4}},
     { 19,{ 36,13,20, -8},{ -7,-19,-24},-119,{-48, 24, 1}},
     { 26,{ 32,12,18,-10},{-22,-26,-23},-101,{-50,  7,14}},
-    { 37,{ 32,13,19,-11},{-25,-25,-29}, -92,{-31, 13,12}},
+    { 37,{ 32,13,19,-11},{-25,-25,-29}, -92,{-31, 13, 12}},
     { 50,{ 32,16,25,-14},{ -8,-23,-42},-119,{-29, 18, 7}},
     { 59,{ 31,16,27,-19},{ -2,-24,-41},-129,{-22, 20, 8}},
     { 68,{ 31,14,16,-27},{-11,-30,-35},-132,{-24, 12,10}},
@@ -244,7 +244,8 @@ static unsigned sip_active(void *a)
 {
     if(a!=sip.actor||byte(a,AREA)!=sip.area||u16(a,STATE)!=1||u16(a,9504)!=sip.id||
        (byte(a,DRAWN)&1)||(word(a,AIR)&0x400)||(int16_t)u16(a,HP)<=0)return 0;
-    return u16(a,ACTION)==(sip.part?87:85)&&u16(a,MOTION)==0x530+sip.part;
+    unsigned act=u16(a,ACTION), mot=u16(a,MOTION);
+    return (act==85||act==87)&&(mot==0x530||mot==0x531);
 }
 static unsigned sip_transition(void *a)
 {
@@ -264,14 +265,20 @@ static uptr sip_bind(void *a,unsigned motion,unsigned flags,float blend,float st
 {
     unsigned part=motion-2006,id=u16(a,9504),kind=sip_kind(id);
     u32 *bank=sip_bank(a,2),*gait=sip_bank(a,0),*weapon=sip_bank(a,5);
+    unsigned had_session=(sip.actor==a && sip.area==byte(a,AREA) && sip.id==id && sip.kind==kind);
     if(part)sip_settle(a);
     sip.actor=0;
-    if(!kind || !bank||!gait||u16(bank,6)<8||u16(gait,6)<5)goto stock;
+    if(!kind || !bank||!gait||u16(bank,6)<8+part||u16(gait,6)<6)goto stock;
     /* co_0[3] is a one-shot lead-in. Slot 4 closes on the same foot. */
     u32 *h=(u32 *)bank[8+part],*run=(u32 *)gait[6];
-    if(!h||!run||h[1]!=21||run[1]!=21||h[2]!=(part?125:77)||run[2]!=51||run[3]!=0)goto stock;
+    if(!h||!run||h[1]!=21||run[1]!=21||h[2]!=(part?125:77)||run[2]!=51)goto stock;
     SipClip *clip=sip_clips+part;
-    if(!weapon||u16(weapon,6)<50||(weapon[50+part]&&weapon[50+part]!=(u32)clip->h))goto stock;
+    if(!weapon||u16(weapon,6)<50+part)goto stock;
+    /* When part 1 is entered directly (e.g. after a debuff/transition reset),
+     * decode the base idle/gait reference from bank[8] so poses are never stale. */
+    unsigned need_decode=!part || !had_session;
+    u32 *src_h=(!part||!need_decode)?h:(u32 *)bank[8];
+    if(need_decode && (!src_h||src_h[1]!=21||src_h[2]!=77))goto stock;
     for(unsigned k=0;k<16;k++)clip->h[k]=h[k];
     clip->h[0]=(u32)clip->row;
     for(unsigned j=0;j<21;j++){
@@ -279,11 +286,14 @@ static uptr sip_bind(void *a,unsigned motion,unsigned flags,float blend,float st
         for(unsigned k=0;k<9;k++)r[k]=src[k];
         if(!j)continue;
         if((src[0]>>8)!=(walk[0]>>8))goto stock;
-        if(!part&&(!sip_decode(src,sip_arm[j],77)||!sip_decode(walk,sip_run[j],51)))goto stock;
+        if(need_decode){
+            u32 *arm_src=(u32 *)src_h[0]+j*9;
+            if(!sip_decode(arm_src,sip_arm[j],77)||!sip_decode(walk,sip_run[j],51))goto stock;
+        }
         unsigned rot=((r[0]>>8)&255)==0;
         r[0]=(r[0]&~255u)|(rot?6:3);r[2]=h[2]*(rot?8:16);r[3]=(u32)clip->key[j];r[8]=0;
     }
-    if(!part){
+    if(need_decode){
         sip.area=byte(a,AREA);sip.id=id;sip.kind=kind;
         unsigned m=u16(a,MOTION);
         float phase=real(a,FRAME);
@@ -294,8 +304,8 @@ static uptr sip_bind(void *a,unsigned motion,unsigned flags,float blend,float st
         void *pad=world_pad_slot();
         sip.dash=pad&&(word(pad,0x1d0)&PAD_RUN)?sip.weight:0.f;
         sip.pace=3.9f*sip.weight+2.f*sip.dash;
-        sip.gain=sip.paid=0;
-        sip.b=held&ML_B;sip.rolling=0;sip.last_hp=u16(a,HP);
+        if(!part){sip.gain=sip.paid=0;sip.last_hp=u16(a,HP);}
+        sip.b=held&ML_B;sip.rolling=0;
     }
     sip.actor=a;sip.part=part;sip.prev=-1;
     for(unsigned f=0;f<h[2];f++)sip_pose(part,f,sip.step,sip.weight);

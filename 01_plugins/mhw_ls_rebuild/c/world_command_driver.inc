@@ -193,6 +193,16 @@ static void world_guild_chords(WState *s,unsigned held,const uint32_t *permissio
 static WDecision world_command_step(WState *s,const WObservation *o,unsigned source,const WEvent *event)
 {
     const MLObservation *b=&o->base;
+    unsigned raw_held=b->held&~ML_UI;
+    /* While ZL/L/UI modifier (ML_UI) is held, bypass custom gesture VM and clear
+     * buffered commands so Hunter Art combos (ZL+X/Y/B/A) never misfire an attack. */
+    if(b->held&ML_UI){
+        w_controls_clear(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held);
+        s->gu_chord_wait=0;
+        s->queued=0;
+        s->input_motion=0;
+        return (WDecision){0};
+    }
     unsigned idle=!s->move&&(o->state==1||o->state==2)&&b->native_action<=5&&o->grounded;
     unsigned air_spirit=!s->move&&o->state==16&&
         ((((b->native_action>=42&&b->native_action<=47)||(b->native_action>=76&&b->native_action<=81))&&
@@ -205,16 +215,21 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
         else{
             if(b->simulation_delta>0&&b->simulation_delta<30)
                 s->air_sheathe_buffer-=b->simulation_delta/60;
-            if(!o->grounded&&b->held==(ML_R|ML_B)&&s->air_sheathe_held!=(ML_R|ML_B))
+            if(!o->grounded&&raw_held==(ML_R|ML_B)&&s->air_sheathe_held!=(ML_R|ML_B))
                 s->air_sheathe_buffer=.35f;
         }
-        s->air_sheathe_held=b->held;
+        s->air_sheathe_held=raw_held;
     }
     if(!s->move){
         source=w_guild_source(o->state,b->native_action,b->motion);
-        if(!source||!o->grounded){s->controls=(WControls){0};s->gu_chord_wait=0;return (WDecision){0};}
+        if(!source||!o->grounded){
+            w_controls_clear(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held);
+            s->gu_chord_wait=0;
+            s->queued=0;
+            return (WDecision){0};
+        }
         if(air_spirit&&(b->motion==0x568||b->motion==0x59a||b->motion==0x59c)&&b->animation_frame>=10&&b->animation_frame<60&&
-           s->air_sheathe_buffer>0&&!(b->held&(ML_X|ML_A|ML_Y|ML_ZR))){
+           s->air_sheathe_buffer>0&&!(raw_held&(ML_X|ML_A|ML_Y|ML_ZR))){
             s->air_sheathe_buffer=0;
             return enter(s,o,W_SHEATHE,ML_R|ML_B);
         }
@@ -232,11 +247,11 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
     if(s->input_motion!=b->motion){w_controls_bind(&s->controls);s->input_motion=b->motion;s->gu_chord_wait=0;}
     /* A short R+B tap can end before the two Foresight cancel windows.
      * Latch only a fresh chord; the source timeline still decides entry. */
-    unsigned sheath_edge=b->held==(ML_R|ML_B)&&
+    unsigned sheath_edge=raw_held==(ML_R|ML_B)&&
         !(s->controls.buttons[2].raw&&s->controls.buttons[3].raw);
-    w_controls_tick(&s->controls,b->actor,b->epoch,b->sample_sequence,b->held,
+    w_controls_tick(&s->controls,b->actor,b->epoch,b->sample_sequence,raw_held,
         b->simulation_delta/60,permission,direction,b->magnitude>=50,facing,facing);
-    if(!s->move)world_guild_chords(s,b->held,permission);
+    if(!s->move)world_guild_chords(s,raw_held,permission);
     else s->gu_chord_wait=0;
     float frame=b->animation_frame;
     if(s->main_source&&(b->motion_finished||frame>=w_clip(source)->length-1)){
@@ -296,7 +311,7 @@ static WDecision world_command_step(WState *s,const WObservation *o,unsigned sou
             s->queued=W_SHEATHE;s->queue_until=frame<47?47:160;
         }
         if(s->queued==W_SHEATHE){
-            if(frame>=s->queue_until||(b->held&(ML_X|ML_A|ML_Y|ML_ZR)))s->queued=0;
+            if(frame>=s->queue_until||(raw_held&(ML_X|ML_A|ML_Y|ML_ZR)))s->queued=0;
             else if(input_stage(event,WI_SHEATHE)==3)return ground_enter(s,o,61,ML_R|ML_B);
         }
     }

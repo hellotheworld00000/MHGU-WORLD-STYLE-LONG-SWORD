@@ -71,6 +71,14 @@ static u32 layout_read_hunter(void *a,u32 b,u32 c,u32 d)
     unsigned dash=options && byte(options,0x446e)?JOY_ALT_RUN:JOY_RUN;
     unsigned held_now=word(slot,0x1d0),edge=word(slot,0x1e0);
     unsigned drawn=byte(a,DRAWN)&1, ui=held_now&PAD_UI;
+    /* Pass raw joy packet through unchanged while L/ZL (PAD_UI) is held so
+     * Hunter Art combos (ZL+X/Y/B/A) never receive altered or stale edges. */
+    if(ui){
+        layout_sheathing=0;
+        layout_previous=0;
+        layout_draw=0;
+        return native_hunter_input(a,b,c,d);
+    }
     unsigned shoulders=JOY_RUN|JOY_ALT_RUN|JOY_WEAPON;
     unsigned weapon=drawn && !ui && (held_now&PAD_SPIRIT)?dash|JOY_WEAPON:0;
     unsigned running=!drawn && (held_now&PAD_RUN)?dash:0;
@@ -84,7 +92,7 @@ static u32 layout_read_hunter(void *a,u32 b,u32 c,u32 d)
     joy->held=mapped;
     joy->previous=previous;
     joy->pressed=(raw.pressed&~shoulders)|(running&~previous)|
-                 ((edge&PAD_SPIRIT)?weapon:0)|sheathe;
+                 ((edge&PAD_SPIRIT)?weapon:0)|(sheathe&~previous);
     unsigned managed=shoulders|JOY_SHEATHE;
     joy->released=(raw.released&~managed)|(previous&~mapped&managed);
     if(drop_y){
