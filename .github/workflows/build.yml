@@ -3,7 +3,7 @@ name: Build Fixed MHGU World Style LS
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, skill-compatibility ]
 
 jobs:
   build:
