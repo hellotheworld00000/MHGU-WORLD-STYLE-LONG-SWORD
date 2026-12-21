@@ -23,7 +23,7 @@ fn main(){
     #[cfg(ml_world_fx_probe)]
     info!("[ml-rebuild] fx-probe-only=1 independent_entry_deploy=0");
     #[cfg(ml_world_presentation)]
-    info!("[ml-rebuild] World Style v1.3 (Win) / by_幼刀CDD&GPT 2026/12/13");
+    info!("[ml-rebuild] World Style v1.3.2 (Win) / by_幼刀CDD&GPT 2026/12/21");
     #[cfg(all(ml_animation_preview,not(ml_attachment_preview)))]
     info!("[ml-rebuild] build=body-preview-1 scope=animation_probe combat_ready=0");
     #[cfg(ml_attachment_preview)]
