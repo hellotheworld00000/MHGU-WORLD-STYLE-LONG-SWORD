@@ -60,7 +60,7 @@ With a white, yellow, or red Spirit Gauge, landing Spirit Thrust launches you in
 - Drink Potions while moving. Healing is gradual and stops if you roll. Max Potions restore health in one go.
 - **Skill compatibility (in development):** Evasion skills extend only Foresight Slash's invulnerability frames: GU Evasion +1 / +2 use 51 / 55 frames respectively, without extending the counter window. Critical Draw is scoped to Iai Slash and Iai Spirit Slash, not their follow-up normal attacks.
 
-> The skill changes are in the development branch and pass a C syntax check. A complete plugin build and on-device testing are still pending; this is not yet a verified playable package.
+> The skill changes are in the development branch and pass a C syntax check. The full plugin build and relocation check have passed; on-device gameplay testing is still pending.
 
 ## Credits and source
 
