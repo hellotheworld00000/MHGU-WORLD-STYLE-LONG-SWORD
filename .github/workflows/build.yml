@@ -3,7 +3,7 @@ name: Build Fixed MHGU World Style LS
 on:
   workflow_dispatch:
   push:
-    branches: [ main, skill-compatibility ]
+    branches: [ main, skill-compatibility, release/v1.3.2 ]
 
 jobs:
   build:
@@ -67,13 +67,13 @@ jobs:
         run: |
           .\build.ps1
 
-      - name: Repack fixed mod ZIP
+      - name: Repack v1.3.2 mod ZIP
         shell: pwsh
         run: |
-          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3_Fixed.zip
+          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3.2_Fixed.zip
 
       - name: Upload built mod ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MHGU_WORLD_STYLE_v1.3_Fixed
+          name: MHGU_WORLD_STYLE_v1.3.2_Fixed
           path: MHGU_WORLD_STYLE_v1.3_Fixed.zip
