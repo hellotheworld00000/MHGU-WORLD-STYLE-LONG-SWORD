@@ -276,7 +276,15 @@ static u32 world_damage(void *a)
         if(world.move==W_GROUND)ground_source=world.source;
         else super=e&&(e->common&0x02000000u);
         unsigned iai=(world.move==W_SMALL||world.move==W_BIG)&&e&&(e->common&0x04000000u);
-        unsigned foresight=world.move==W_FORESIGHT&&world.foresight_gauge&&f>=0&&f<45;
+        unsigned foresight=0;
+        if(world.move==W_FORESIGHT&&world.foresight_gauge&&f>=0){
+            unsigned frames=45;
+            /* GU Evasion +2 (163) takes priority over Evasion +1 (164). */
+            u32 (*has_skill)(void *,u32)=(u32 (*)(void *,u32))(main_base+0x2864c4);
+            if(has_skill(a,163))frames=55;
+            else if(has_skill(a,164))frames=51;
+            foresight=f<(float)frames;
+        }
         if(iai||foresight){
             *(unsigned char *)((uptr)a+0x31e0)=0;
         }
@@ -529,7 +537,16 @@ static void world_hit_tick(void *a,const WEvent *e)
     for(unsigned i=0;i<sizeof(world_hits)/sizeof(*world_hits);++i)
         if(world_hits[i].source==(unsigned)e->hit){hit=world_hits+i;break;}
     if(!hit)return;
-    ((void (*)(void *,u32,u32,u32))(main_base+0x2b7240))(a,0,hit->hit,0);
+    /* Native selector 9 supplies the ordinary 0x07 attack flags. The
+     * native draw-state bit adds 0x10; scope it to the two Iai attacks only.
+     * Restore the original state immediately after synchronous hit creation. */
+    u32 (*get_draw_flag)(void *)=(u32 (*)(void *))(main_base+0x2a263c);
+    void (*set_draw_flag)(void *,u32)=(void (*)(void *,u32))(main_base+0x2a264c);
+    unsigned saved_draw_flag=get_draw_flag(a);
+    unsigned iai_draw=(world.move==W_SMALL||world.move==W_BIG);
+    set_draw_flag(a,iai_draw);
+    ((void (*)(void *,u32,u32,u32))(main_base+0x2b7240))(a,0,hit->hit,9);
+    set_draw_flag(a,saved_draw_flag);
     world_attack_id=u16(a,0x3054);world_attack_actor=(u32)(uptr)a;world_attack_owned=1;
     put(a,0x30a8,hit->shape);
 #if ML_WORLD_PRESENTATION
