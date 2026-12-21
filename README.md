@@ -19,7 +19,7 @@
 本版在 MHGU 1.4.0、Windows MHGURecomp 0.21.0 环境下测试。其他版本、联机及第三方 MOD 组合尚未全面验证。
 
 1. 退出游戏，备份存档，将旧版世界太刀和其他替换太刀动作的 MOD 移出 `mods`。
-2. 下载 **Recomp.zip**，将其中的 `MHGU_WORLD_STYLE` 文件夹放进 `mods`。插件路径应为 `mods/MHGU_WORLD_STYLE/romfs/nativeNX/plugins/mhw_ls_rebuild.nro`。
+2. 下载 **MHGU_WORLD_STYLE_v1.3.2_Fixed.zip**，将其中的 `MHGU_WORLD_STYLE` 文件夹放进 `mods`。插件路径应为 `mods/MHGU_WORLD_STYLE/romfs/nativeNX/plugins/mhw_ls_rebuild.nro`。
 3. 启用 MOD，装备太刀，在道具箱的「更改风格·狩技」里选中并确认装备「世界风格」。
 4. 重新打开风格列表，光标停在「世界风格」上，按 **X** 切换。左侧第一行显示「当前操作：世界」时，气刃键是 **ZR**。再按一次 **X** 切回 GU，气刃键恢复为 **R**。
 
