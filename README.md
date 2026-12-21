@@ -12,7 +12,7 @@
 
 在《怪物猎人 XX / Generations Ultimate》的 Windows Recomp 版中，为太刀增加独立的「世界风格」。保留 GU 狩技，支持 GU 和《世界》两套按键。
 
-**[下载玩家安装包](https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip)**　·　[版本与源码](https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases)　·　[构建说明](BUILD.txt)
+**[下载玩家安装包](https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3.2/MHGU_WORLD_STYLE_v1.3.2_Fixed.zip)**　·　[版本与源码](https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases)　·　[构建说明](BUILD.txt)
 
 ## 安装
 
@@ -50,6 +50,17 @@
 - **技能适配（开发中）**　回避性能只延长见切斩的无敌帧：GU 回避性能 +1 / +2 分别按 51 / 55 帧处理，不扩大反击判定窗口。拔刀会心仅对小居合和大居合的攻击生效，不影响居合后的普通攻击。
 
 > 技能适配源码已加入开发分支并通过 C 语法检查；完整插件构建和重定位检查已通过，手机实机验证尚未完成。
+
+## 版本记录
+
+### v1.3.2（2026/12/21）
+
+- **技能适配（开发版）**：回避性能 +1 / +2 分别将见切斩无敌帧按 51 / 55 帧处理，不扩大反击判定窗口；拔刀会心只作用于小居合和大居合的命中，不延伸到居合后的普通攻击。
+- 更新版本号、安装包标识与插件内部编译标识。技能适配已通过 C 语法检查、完整插件构建和重定位检查；实机验证仍待完成。
+
+### v1.3.1（2026/12/17）
+
+- 发布拔刀相关修正（drawfix）。本次 v1.3.2 以提供的 `MHGU_WORLD_STYLE_v1.3_Fixed_drawfix_install.zip` 中的资源包为基准。
 
 ## 开发与致谢
 
