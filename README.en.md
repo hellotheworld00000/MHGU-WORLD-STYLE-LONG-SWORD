@@ -58,6 +58,9 @@ With a white, yellow, or red Spirit Gauge, landing Spirit Thrust launches you in
 - Spirit Helm Breaker tracks the parts your blade passes through on the way down. The mod also adjusts motion values, hitstop, and Spirit Gauge recovery.
 - Special Sheathe, Iai attacks, Spirit Thrust, and Spirit Helm Breaker have custom effects and sounds alongside GU hunter voices. Some effects were recreated from Iceborne gameplay footage.
 - Drink Potions while moving. Healing is gradual and stops if you roll. Max Potions restore health in one go.
+- **Skill compatibility (in development):** Evasion skills extend only Foresight Slash's invulnerability frames: GU Evasion +1 / +2 use 51 / 55 frames respectively, without extending the counter window. Critical Draw is scoped to Iai Slash and Iai Spirit Slash, not their follow-up normal attacks.
+
+> The skill changes are in the development branch and pass a C syntax check. A complete plugin build and on-device testing are still pending; this is not yet a verified playable package.
 
 ## Credits and source
 
