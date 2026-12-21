@@ -76,4 +76,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MHGU_WORLD_STYLE_v1.3.2_Fixed
-          path: MHGU_WORLD_STYLE_v1.3_Fixed.zip
+          path: MHGU_WORLD_STYLE_v1.3.2_Fixed.zip
