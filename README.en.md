@@ -1,6 +1,6 @@
 # MHGU World Style Long Sword
 
-[简体中文](README.md) · [Download the player ZIP](https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip) · [Releases and source](https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases)
+[简体中文](README.md) · [Download the player ZIP](https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3.2/MHGU_WORLD_STYLE_v1.3.2_Fixed.zip) · [Releases and source](https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases)
 
 This free mod brings the Long Sword moveset from *Monster Hunter World: Iceborne* to MHGU on Windows MHGURecomp. You can keep using GU Hunter Arts with either control layout. [Watch the gameplay demo on Bilibili](https://www.bilibili.com/video/BV1mTC2zKE12/).
 
@@ -61,6 +61,17 @@ With a white, yellow, or red Spirit Gauge, landing Spirit Thrust launches you in
 - **Skill compatibility (in development):** Evasion skills extend only Foresight Slash's invulnerability frames: GU Evasion +1 / +2 use 51 / 55 frames respectively, without extending the counter window. Critical Draw is scoped to Iai Slash and Iai Spirit Slash, not their follow-up normal attacks.
 
 > The skill changes are in the development branch and pass a C syntax check. The full plugin build and relocation check have passed; on-device gameplay testing is still pending.
+
+## Version history
+
+### v1.3.2 — 2026/12/21
+
+- **Skill compatibility (development build):** Evasion +1 / +2 use 51 / 55 invulnerability frames for Foresight Slash respectively, without extending the counter window. Critical Draw applies only to Iai Slash and Iai Spirit Slash hits, not their follow-up normal attacks.
+- Updated the version, package label, and internal plugin build identifier. C syntax checks, the full plugin build, and relocation checks have passed; on-device gameplay verification is still pending.
+
+### v1.3.1 — 2026/12/17
+
+- Shipped the draw-related fix (`drawfix`). The v1.3.2 package uses the resource payload from the supplied `MHGU_WORLD_STYLE_v1.3_Fixed_drawfix_install.zip` as its baseline.
 
 ## Credits and source
 
