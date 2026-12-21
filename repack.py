@@ -14,8 +14,17 @@ with ZipFile(base) as z:
  files={n:z.read(n) for n in z.namelist()}
 for name,digest in manifest['payload_sha256'].items(): assert hashlib.sha256(files[name]).hexdigest()==digest
 files['MHGU_WORLD_STYLE/romfs/nativeNX/plugins/mhw_ls_rebuild.nro']=blob
+note_path='MHGU_WORLD_STYLE/说明.txt'
+note=files[note_path].decode('utf-8')
+old_title='MHGU 世界风格太刀 | v1.3 | Windows Recomp'
+assert old_title in note, 'Unexpected package information file'
+note=note.replace(old_title,'MHGU 世界风格太刀 | v1.3.2 | Windows Recomp',1)
+note += ("\n版本记录：\n"
+         "v1.3.2（2026/12/21）：加入技能适配开发版；完整插件构建与重定位检查通过，实机验证待完成。\n"
+         "v1.3.1（2026/12/17）：拔刀相关修正（drawfix）。\n")
+files[note_path]=note.encode('utf-8')
 with ZipFile(out,'x',ZIP_DEFLATED,compresslevel=7) as z:
- z.comment = "by_幼刀CDD&GPT 2026/12/13".encode("utf-8")
+ z.comment = "by_幼刀CDD&GPT 2026/12/21 · v1.3.2".encode("utf-8")
  for name,data in files.items(): z.writestr(name,data)
 with ZipFile(out) as z: assert z.testzip() is None and {n:z.read(n) for n in z.namelist()}==files
 print('Created',out,'SHA256',hashlib.sha256(out.read_bytes()).hexdigest())
