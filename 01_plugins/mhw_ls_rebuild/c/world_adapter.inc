@@ -207,6 +207,18 @@ static AttackScale world_original_attack_scale;
 static float __attribute__((pcs("aapcs-vfp"))) world_attack_scale(void *collider)
 {
     float scale=world_original_attack_scale(collider);
+    /* MHGU grants the long sword a 1.13x physical bonus while the spirit
+     * gauge is full (满气). World has no such bonus: its damage only scales
+     * with the blade level (白/黄/红). The helm breaker's delayed shells
+     * skip this native scale, so the full-gauge bonus also skews the
+     * thrust-vs-helm ratio (the B站 report's "尾刀比突刺低约1.1倍"). Remove
+     * it for World-style so the numbers match MHW's blade-level-only model.
+     * Gate on the owned weapon collider: delayed Sakura shells use their own
+     * collider and must keep their fixed motion values untouched. */
+    void *a=(void *)(uptr)world.actor;
+    if(a && world.epoch==byte(a,AREA) && (uptr)collider==(uptr)a+0x3020 &&
+       word(a,0x2780)>=100)
+        scale*=1.0f/1.13f;
     if(world.move==W_FORESIGHT&&world_attack_owned&&world.foresight_gauge&&
        (world.counter_success||world_counter_seen)&&
        (uptr)collider==(uptr)world_attack_actor+0x3020&&u16(collider,0x34)==world_attack_id)

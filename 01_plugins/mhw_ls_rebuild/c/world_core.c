@@ -325,7 +325,11 @@ static WDecision enter(WState *s,const WObservation *o,unsigned move,unsigned ma
     }
     if(move==W_FORESIGHT){s->foresight_gauge=o->base.gauge>=10;d.gauge_clear=1;}
     if(move==W_DOWN&&o->rank)s->helm_cost_pending=1;
-    if(transfer){s->helm_cost_pending=1;s->helm_cost_seconds=.5f;}
+    /* Helm pays its rank on landing. Iceborne resolves the whole Helm at the
+     * pre-launch rank, so keep the rank up long enough for all seven delayed
+     * shells (first at .4s, then every .05s, each living .5s) to settle before
+     * the tier drops. 1.2s covers the worst case. */
+    if(transfer){s->helm_cost_pending=1;s->helm_cost_seconds=1.2f;}
     return d;
 }
 static WDecision combine(WDecision earned,WDecision next)
@@ -456,8 +460,21 @@ WDecision w_step(WState *s,const WObservation *o)
         const WEvent *e=w_event(109,b->animation_frame);
         round_evade=e && ((e->input[0]>>8)&3);
     }
-    if(!o->alive||(!o->drawn&&!round_evade&&s->move!=W_SHEATHE_END)||!o->resources_ready){if(!s->move){s->controls=(WControls){0};return d;}d=combine(d,w_leave(s));d.kind=W_ABORT;return d;}
-    w_keys_tick(&s->keys,b);
+    if(!o->alive||(!o->drawn&&!round_evade&&s->move!=W_SHEATHE_END)||!o->resources_ready){
+        s->keys.waiting=s->keys.ready=0;
+        s->keys.held=b->held&~ML_UI;
+        for(unsigned i=0;i<3;++i)s->keys.remaining[i]=0;
+        if(!s->move){s->controls=(WControls){0};return d;}
+        d=combine(d,w_leave(s));d.kind=W_ABORT;return d;
+    }
+    if(b->held&ML_UI){
+        s->keys.waiting=s->keys.ready=0;
+        s->keys.held=b->held&~ML_UI;
+        for(unsigned i=0;i<3;++i)s->keys.remaining[i]=0;
+    }else{
+        MLObservation clean_b=*b;clean_b.held&=~ML_UI;
+        w_keys_tick(&s->keys,&clean_b);
+    }
     if(s->move&&!w_private(o->state,b->native_action)){d=combine(d,w_leave(s));d.kind=W_ABORT;return d;}
     unsigned new_sample=s->sample!=b->sample_sequence;
     if(new_sample){s->previous_held=b->held;s->sample=b->sample_sequence;s->consumed&=b->held;}

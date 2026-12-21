@@ -72,7 +72,8 @@ static void ml_pad_read(void)
     }
 #endif
     held=((raw&0x1000)?ML_X:0)|((raw&0x2000)?ML_A:0)|((raw&0x200)?ML_R:0)|
-         ((raw&0x4000)?ML_B:0)|((raw&0x8000)?ML_Y:0)|((raw&0x800)?ML_ZR:0);
+         ((raw&0x4000)?ML_B:0)|((raw&0x8000)?ML_Y:0)|((raw&0x800)?ML_ZR:0)|
+         ((raw&0x509)?ML_UI:0);
     pad_valid=1;
 }
 void ml_pad_refresh(void){++sample_sequence;ml_pad_read();}
@@ -737,8 +738,9 @@ static uptr __attribute__((pcs("aapcs-vfp"))) layer_hook(void *a,u32 layer,u32 m
     }
     if(!layer && (motion==2006 || motion==2007) && local_guild(a) &&
        !(byte(a,DRAWN)&1) && u16(a,STATE)==1 &&
-       ((motion==2006&&u16(a,ACTION)==85) ||
-        (motion==2007&&a==sip.actor&&!sip.part&&sip.id==u16(a,9504)&&sip.area==byte(a,AREA))))
+       ((motion==2006 && (u16(a,ACTION)==85 || sip_kind(u16(a,9504)))) ||
+        (motion==2007 && ((a==sip.actor && sip.id==u16(a,9504) && sip.area==byte(a,AREA)) ||
+                          u16(a,ACTION)==87 || sip_kind(u16(a,9504))))))
         return sip_bind(a,motion,flags,blend,start,speed);
     uptr result=layer==0 && local_guild(a) && motion>=5000 && motion<5256
         ? world_native_layer(a,motion,flags,blend,start,speed)
