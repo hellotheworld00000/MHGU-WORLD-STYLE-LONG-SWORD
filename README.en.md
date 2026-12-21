@@ -27,7 +27,7 @@ In **World** controls, **R** sheathes your sword and lets you sprint. With your 
 ## Installation
 
 1. Close the game and back up your save. Move any other Long Sword moveset mods out of `mods` to avoid conflicts.
-2. Download **MHGU_WORLD_STYLE_v1.3_Recomp.zip** using the player link above. You only need this ZIP to play.
+2. Download **MHGU_WORLD_STYLE_v1.3.2_Fixed.zip** using the player link above. You only need this ZIP to play.
 3. Extract the entire `MHGU_WORLD_STYLE` folder into `mods`. Check that the plugin is at `mods/MHGU_WORLD_STYLE/romfs/nativeNX/plugins/mhw_ls_rebuild.nro`.
 4. Enable the mod, start the game, and follow the steps above to equip World Style.
 
