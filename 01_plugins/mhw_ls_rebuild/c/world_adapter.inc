@@ -1027,8 +1027,8 @@ static unsigned world_native_rotation(void *a,const WObservation *o,unsigned *he
     return rotated;
 }
 static unsigned world_update(void *a,const MLObservation *b)
-    world_iai_draw_sync(a);
 {
+    world_iai_draw_sync(a);
     if(run_sheath_owner==a){
         if(!run_sheath_active(a)||u16(a,MOTION)!=0x500+RUN_SHEATH_BODY){
             run_sheath_owner=0;
