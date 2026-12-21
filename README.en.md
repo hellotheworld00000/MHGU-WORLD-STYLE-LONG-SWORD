@@ -58,16 +58,17 @@ With a white, yellow, or red Spirit Gauge, landing Spirit Thrust launches you in
 - Spirit Helm Breaker tracks the parts your blade passes through on the way down. The mod also adjusts motion values, hitstop, and Spirit Gauge recovery.
 - Special Sheathe, Iai attacks, Spirit Thrust, and Spirit Helm Breaker have custom effects and sounds alongside GU hunter voices. Some effects were recreated from Iceborne gameplay footage.
 - Drink Potions while moving. Healing is gradual and stops if you roll. Max Potions restore health in one go.
-- **Skill compatibility (in development):** Evasion skills extend only Foresight Slash's invulnerability frames: GU Evasion +1 / +2 use 51 / 55 frames respectively, without extending the counter window. Critical Draw is scoped to Iai Slash and Iai Spirit Slash, not their follow-up normal attacks.
+- **Skill compatibility:** Evasion compatibility is still in development: GU Evasion +1 / +2 set Foresight Slash invulnerability to 51 / 55 frames respectively, without extending the counter window. **Critical Draw compatibility for both Iai attacks is verified:** both damage hits of Iai Slash and Iai Spirit Slash receive the original 100% affinity bonus from Critical Draw. The bonus does not extend to follow-up normal attacks.
 
-> The skill changes are in the development branch and pass a C syntax check. The full plugin build and relocation check have passed; on-device gameplay testing is still pending.
+> Evasion-skill compatibility still awaits in-game verification. Critical Draw's 100% affinity bonus on both damage hits of Iai Slash and Iai Spirit Slash has been verified.
 
 ## Version history
 
 ### v1.3.2 — 2026/12/21
 
-- **Skill compatibility (development build):** Evasion +1 / +2 use 51 / 55 invulnerability frames for Foresight Slash respectively, without extending the counter window. Critical Draw applies only to Iai Slash and Iai Spirit Slash hits, not their follow-up normal attacks.
-- Updated the version, package label, and internal plugin build identifier. C syntax checks, the full plugin build, and relocation checks have passed; on-device gameplay verification is still pending.
+- **Evasion compatibility (in development):** Evasion +1 / +2 set Foresight Slash invulnerability to 51 / 55 frames respectively, without extending the counter window; in-game verification is pending.
+- **Critical Draw compatibility (verified):** both damage hits of Iai Slash and Iai Spirit Slash receive the original 100% affinity bonus. The bonus does not extend to follow-up normal attacks.
+- Updated the version, package label, and internal plugin build identifier. The full plugin build and relocation checks have passed.
 
 ### v1.3.1 — 2026/12/17
 
