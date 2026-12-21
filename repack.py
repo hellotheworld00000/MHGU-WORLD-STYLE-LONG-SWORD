@@ -20,7 +20,7 @@ old_title='MHGU 世界风格太刀 | v1.3 | Windows Recomp'
 assert old_title in note, 'Unexpected package information file'
 note=note.replace(old_title,'MHGU 世界风格太刀 | v1.3.2 | Windows Recomp',1)
 note += ("\n版本记录：\n"
-         "v1.3.2（2026/12/21）：加入技能适配开发版；完整插件构建与重定位检查通过，实机验证待完成。\n"
+         "v1.3.2（2026/12/21）：拔刀会心适配已验证，小居合与大居合两段伤害均获得原版 100% 会心率加成；回避性能适配仍待实机验证。\n"
          "v1.3.1（2026/12/17）：拔刀相关修正（drawfix）。\n")
 files[note_path]=note.encode('utf-8')
 with ZipFile(out,'x',ZIP_DEFLATED,compresslevel=7) as z:
