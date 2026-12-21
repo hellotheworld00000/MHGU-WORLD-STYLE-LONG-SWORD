@@ -557,6 +557,28 @@ static void world_hit_tick(void *a,const WEvent *e)
         put(a,0x3050,word(a,0x3050)|0x08000000u);
     log_event("world_hit_open",(u32)(uptr)a,e->hit,hit->hit,(u32)real(a,FRAME));
 }
+/* Keep the native draw marker active for the complete World Iai Spirit
+ * Slash. Its follow-up damage may be emitted by a separate native attack
+ * record after the initial hit record has already been created. */
+static unsigned world_iai_draw_actor,world_iai_draw_epoch,world_iai_draw_saved;
+static void world_iai_draw_sync(void *a)
+{
+    u32 (*get_draw_flag)(void *)=(u32 (*)(void *))(main_base+0x2a263c);
+    void (*set_draw_flag)(void *,u32)=(void (*)(void *,u32))(main_base+0x2a264c);
+    unsigned actor=(u32)(uptr)a,epoch=byte(a,AREA);
+    if(world_iai_draw_actor &&
+       (world_iai_draw_actor!=actor||world_iai_draw_epoch!=epoch||
+        world.move!=W_BIG||world.actor!=actor||world.epoch!=epoch)){
+        if(world_iai_draw_actor==actor&&world_iai_draw_epoch==epoch)
+            set_draw_flag(a,world_iai_draw_saved);
+        world_iai_draw_actor=0;
+    }
+    if(!world_iai_draw_actor&&world.move==W_BIG&&world.actor==actor&&world.epoch==epoch){
+        world_iai_draw_saved=get_draw_flag(a);
+        world_iai_draw_actor=actor;world_iai_draw_epoch=epoch;
+        set_draw_flag(a,1);
+    }
+}
 static void world_commit(void *a,WDecision d)
 {
     unsigned owned_abort=d.kind==W_ABORT && world_bound && world_bound_actor==(u32)(uptr)a &&
@@ -1005,6 +1027,7 @@ static unsigned world_native_rotation(void *a,const WObservation *o,unsigned *he
     return rotated;
 }
 static unsigned world_update(void *a,const MLObservation *b)
+    world_iai_draw_sync(a);
 {
     if(run_sheath_owner==a){
         if(!run_sheath_active(a)||u16(a,MOTION)!=0x500+RUN_SHEATH_BODY){
@@ -1139,6 +1162,7 @@ static unsigned world_update(void *a,const MLObservation *b)
     if(d.kind==W_NATIVE && o.state==16 && o.base.native_action==d.native_action)
         d=(WDecision){0};
     world_commit(a,d);w_input_finish(&world,&o,d);
+    world_iai_draw_sync(a);
     unsigned ground_link=(d.kind==W_ENTER||d.kind==W_MOTION) && d.move==W_GROUND &&
         (d.source==119||d.source==107||d.source==125||
          (d.source==102&&previous_source==125)||
