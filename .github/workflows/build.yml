@@ -82,7 +82,7 @@ jobs:
         if: github.ref == 'refs/heads/diagnostic/input-trace-v1.3.3'
         shell: pwsh
         run: |
-          python repack.py MHGU_WORLD_STYLE_v1.3.3_Fixed.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC.zip
+          python repack_diagnostic.py MHGU_WORLD_STYLE_v1.3.3_Fixed.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC.zip
 
       - name: Repack fixed mod ZIP
         if: github.ref == 'refs/heads/main'
