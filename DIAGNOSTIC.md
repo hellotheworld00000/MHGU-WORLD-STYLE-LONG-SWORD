@@ -1,18 +1,17 @@
 # v1.3.3 input diagnostic build
 
-This branch is based on the v1.3.3 source tag. It is a diagnostic-only build; it does not change the attack graph, input permissions, motion data, or combat decisions.
+This isolated branch is based on the v1.3.3 source tag. The diagnostic change only observes input and state transitions; it does not alter the attack graph, input permissions, motion data, or combat decisions.
 
 ## Build
 
-Use the exact v1.3.3 Recomp package and follow the preparation steps in BUILD.txt:
+The automated GitHub Actions workflow downloads two packages for different purposes:
 
-```powershell
-python prepare.py MHGU_WORLD_STYLE_v1.3_Recomp.zip
-.\build-diagnostic.ps1
-python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC.zip
-```
+- The v1.3 base package is used only to regenerate the build-time attachment table, as required by the existing source preparation script.
+- The v1.3.3 fixed package is the target archive into which the diagnostic NRO is repacked, so the resulting mod retains the current v1.3.3 assets.
 
-Do not enable the diagnostic package together with the normal v1.3.3 package.
+The workflow runs `build-diagnostic.ps1` on this branch and publishes an artifact named `MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC`. It does not publish a release or change the main branch.
+
+For a manual build, follow the preparation steps in `BUILD.txt`, using the matching v1.3 base archive for `prepare.py`, then repack the generated NRO into the v1.3.3 fixed package. Do not enable the diagnostic package together with the normal v1.3.3 package.
 
 ## Logging limits
 
