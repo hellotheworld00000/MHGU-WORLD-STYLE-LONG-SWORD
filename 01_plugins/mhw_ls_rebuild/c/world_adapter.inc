@@ -46,18 +46,50 @@ static unsigned world_run_epoch,world_run_generation;
 static void *world_idle_actor;static unsigned world_idle_motion,world_idle_epoch;
 static float world_entry_start,world_entry_speed=1;
 #if ML_WORLD_INPUT_VM && ML_WORLD_INPUT_TRACE
+/* Diagnostic trace is transition-based, allocation-free and capped per game
+ * process. The host logger owns the output file; this plugin never buffers it. */
 static unsigned world_input_trace_sample,world_input_trace_actor,world_input_trace_flags[5];
+static unsigned world_input_trace_records;
+static unsigned world_input_trace_state=0xffffffffu,world_input_trace_motion=0xffffffffu;
+static unsigned world_input_trace_held=0xffffffffu,world_input_trace_stick=0xffffffffu;
+static void world_input_trace_log(const char *name,u32 a,u32 x,u32 y,u32 z)
+{
+    if(world_input_trace_records>=1024)return;
+    ++world_input_trace_records;
+    log_event(name,a,x,y,z);
+}
 static void world_input_trace(void *a,const WObservation *o)
 {
     if(world_input_trace_sample==sample_sequence&&world_input_trace_actor==(u32)(uptr)a)return;
     if(world_input_trace_actor!=(u32)(uptr)a){
         world_input_trace_actor=(u32)(uptr)a;
+        world_input_trace_state=world_input_trace_motion=0xffffffffu;
+        world_input_trace_held=world_input_trace_stick=0xffffffffu;
         for(unsigned i=0;i<5;++i)world_input_trace_flags[i]=0;
-        log_event("world_input_vm",(u32)(uptr)a,1,0,0);
+        world_input_trace_log("world_input_vm",(u32)(uptr)a,1,0,0);
     }
     world_input_trace_sample=sample_sequence;
     const WCommands *c=&world.controls.commands;
     static const unsigned commands[]={25,32,39,53,60};
+    unsigned state=o->state|(o->base.native_action<<16);
+    unsigned motion=o->base.motion|(o->grounded<<16)|(o->drawn<<17)|(o->alive<<18);
+    if(state!=world_input_trace_state||motion!=world_input_trace_motion||
+       o->base.held!=world_input_trace_held){
+        world_input_trace_state=state;world_input_trace_motion=motion;
+        world_input_trace_held=o->base.held;
+        world_input_trace_log("world_input_sample",(u32)(uptr)a,state,motion,o->base.held);
+    }
+    /* Only record meaningful stick activity. Sixteen direction sectors and
+     * coarse magnitude buckets avoid per-frame heading spam; event values
+     * retain the exact sample that crossed a bucket. */
+    unsigned active=o->base.magnitude>=50;
+    unsigned sector=active?(o->base.input_heading>>12):0;
+    unsigned stick_key=active?(0x10000u|(sector<<8)|(o->base.magnitude>>3)):0;
+    if(stick_key!=world_input_trace_stick){
+        world_input_trace_stick=stick_key;
+        world_input_trace_log("world_input_stick",(u32)(uptr)a,o->base.magnitude,
+                              o->base.input_heading,o->base.heading);
+    }
     unsigned source=w_source(o->base.motion);
     if((o->state==1||o->state==2)&&o->base.native_action<=5)source=1;
     const WEvent *e=w_event(source,o->base.animation_frame);
@@ -70,7 +102,7 @@ static void world_input_trace(void *a,const WObservation *o)
         unsigned record=flags|(o->base.held<<8)|(permission<<16);
         if(record==world_input_trace_flags[i])continue;
         world_input_trace_flags[i]=record;
-        log_event("world_input_command",(u32)(uptr)a,id|(source<<8),
+        world_input_trace_log("world_input_command",(u32)(uptr)a,id|(source<<8),
             record,(u32)(o->base.animation_frame*1000));
     }
 }
