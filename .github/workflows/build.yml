@@ -72,14 +72,33 @@ jobs:
       - name: Build mhw_ls_rebuild.nro
         shell: pwsh
         run: |
-          .\build.ps1
+          if ($env:GITHUB_REF -eq "refs/heads/diagnostic/input-trace-v1.3.3") {
+            .\build-diagnostic.ps1
+          } else {
+            .\build.ps1
+          }
+
+      - name: Repack diagnostic mod ZIP
+        if: github.ref == 'refs/heads/diagnostic/input-trace-v1.3.3'
+        shell: pwsh
+        run: |
+          python repack.py MHGU_WORLD_STYLE_v1.3.3_Fixed.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC.zip
 
       - name: Repack fixed mod ZIP
+        if: github.ref == 'refs/heads/main'
         shell: pwsh
         run: |
           python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.3_Fixed.zip
 
-      - name: Upload built mod ZIP
+      - name: Upload diagnostic mod ZIP
+        if: github.ref == 'refs/heads/diagnostic/input-trace-v1.3.3'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC
+          path: MHGU_WORLD_STYLE_v1.3.3_INPUT_DIAGNOSTIC.zip
+
+      - name: Upload fixed mod ZIP
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
           name: MHGU_WORLD_STYLE_v1.3_Fixed
