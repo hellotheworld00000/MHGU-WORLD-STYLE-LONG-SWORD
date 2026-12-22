@@ -3,7 +3,7 @@ name: Build Fixed MHGU World Style LS
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, diagnostic/input-trace-v1.3.3 ]
 
 jobs:
   build:
@@ -11,6 +11,7 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: nightly-2026-10-24
       RELEASE_URL: https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip
+      DIAGNOSTIC_PACKAGE_URL: https://github.com/hellotheworld00000/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3.3/MHGU_WORLD_STYLE_v1.3.3_Fixed.zip
       XPACK_URL: https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip
       PYTHONUTF8: "1"
       PYTHONIOENCODING: "utf-8"
@@ -52,10 +53,16 @@ jobs:
             python apply_patches.py
           }
 
-      - name: Download v1.3 Recomp base package
+      - name: Download v1.3 Recomp base package for generated attachment tables
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "$env:RELEASE_URL" -OutFile "MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+
+      - name: Download v1.3.3 package for diagnostic repack
+        if: github.ref == 'refs/heads/diagnostic/input-trace-v1.3.3'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "$env:DIAGNOSTIC_PACKAGE_URL" -OutFile "MHGU_WORLD_STYLE_v1.3.3_Fixed.zip"
 
       - name: Prepare attachment headers
         shell: pwsh
