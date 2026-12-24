@@ -1,0 +1,110 @@
+name: Build MHGU World Style v1.4 StyleMenu Test
+
+on:
+  push:
+    branches:
+      - test/stylemenu-v1.4-source-build
+    paths:
+      - MHGU_WORLD_STYLE_v1.4_SRC.zip
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-stylemenu:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-10-24
+      RELEASE_URL: https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip
+      XPACK_URL: https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@v4
+
+      - name: Verify uploaded source archive
+        shell: pwsh
+        run: |
+          $expected = "0df43b61841adb81e67af693f59888af2a29df7681a5815e7372b9e0243be39d"
+          $actual = (Get-FileHash "MHGU_WORLD_STYLE_v1.4_SRC.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "Source ZIP SHA-256 mismatch: $actual" }
+
+      - name: Extract StyleMenu source
+        shell: pwsh
+        run: |
+          Expand-Archive -Path "MHGU_WORLD_STYLE_v1.4_SRC.zip" -DestinationPath "." -Force
+          if (!(Test-Path "StyleMenu/src/build.ps1")) { throw "StyleMenu source not found" }
+
+      - name: Verify protected source files
+        shell: pwsh
+        run: |
+          $expected = @{
+            "StyleMenu/src/01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "25f57975da42157f5afb59ca935537c1c526f1badeaf1d563a00208ba0a0d950"
+            "StyleMenu/src/01_plugins/mhw_ls_rebuild/c/world_augment.c" = "6df018e349a39cc37a94866aed8fd49b592e790958a0538708b6be51523eeb23"
+            "StyleMenu/src/01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "dc48f4dede977d769c71fd13203b6f47ad8c575e7620f1ea50c0a455ebd7f385"
+          }
+          foreach ($path in $expected.Keys) {
+            $actual = (Get-FileHash $path -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $expected[$path]) { throw "Protected file changed: $path ($actual)" }
+          }
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Rust nightly and rust-src
+        shell: pwsh
+        run: |
+          rustup toolchain install nightly-2026-10-24 --profile minimal --component rust-src
+          rustup default nightly-2026-10-24
+
+      - name: Install xPack Arm GNU Toolchain
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\xpack-arm.zip"
+          $dir = "$env:RUNNER_TEMP\xpack-arm"
+          Invoke-WebRequest -Uri "$env:XPACK_URL" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $bin = Join-Path $dir "xpack-arm-none-eabi-gcc-15.2.1-1.1\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+
+      - name: Install cargo-mhgu-forge 1.5.0
+        shell: pwsh
+        run: cargo install cargo-mhgu-forge --version 1.5.0
+
+      - name: Download matching v1.3 Recomp baseline
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "$env:RELEASE_URL" -OutFile "MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+
+      - name: Prepare attachment headers
+        shell: pwsh
+        working-directory: StyleMenu/src
+        run: python prepare.py ../../MHGU_WORLD_STYLE_v1.3_Recomp.zip
+
+      - name: Build and check NRO
+        shell: pwsh
+        working-directory: StyleMenu/src
+        run: .\build.ps1
+
+      - name: Repack StyleMenu test package
+        shell: pwsh
+        working-directory: StyleMenu/src
+        run: python repack.py ../../MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro ../../MHGU_WORLD_STYLE_v1.4_StyleMenu_Test.zip
+
+      - name: Verify final package
+        shell: pwsh
+        run: |
+          python -c "import zipfile; z=zipfile.ZipFile('MHGU_WORLD_STYLE_v1.4_StyleMenu_Test.zip'); assert z.testzip() is None; n='MHGU_WORLD_STYLE/romfs/nativeNX/plugins/mhw_ls_rebuild.nro'; d=z.read(n); assert d[16:20]==b'NRO0'; print('ZIP OK; NRO bytes:',len(d))"
+          Get-FileHash "MHGU_WORLD_STYLE_v1.4_StyleMenu_Test.zip" -Algorithm SHA256
+
+      - name: Upload test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WORLD_STYLE_v1.4_StyleMenu_Test
+          path: MHGU_WORLD_STYLE_v1.4_StyleMenu_Test.zip
+          if-no-files-found: error
+          retention-days: 30
