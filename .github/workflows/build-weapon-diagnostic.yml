@@ -5,7 +5,7 @@ on:
     branches:
       - "diagnostic/weapon-identity-v1.4.11"
     paths:
-      - "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip"
+      - "MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip"
 
 jobs:
   build:
