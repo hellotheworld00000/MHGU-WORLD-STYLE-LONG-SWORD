@@ -1,0 +1,180 @@
+name: Build uploaded MHGU source (test branch only)
+
+on:
+  push:
+    branches:
+      - test/stylemenu-v1.4-source-build
+    paths:
+      - incoming/MHGU_WORLD_STYLE_SOURCE.zip
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mhgu-source-build-test
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-10-24
+      RELEASE_URL: https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip
+      XPACK_URL: https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Checkout test branch
+        uses: actions/checkout@v4
+        with:
+          ref: test/stylemenu-v1.4-source-build
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validate and extract uploaded source ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "incoming/MHGU_WORLD_STYLE_SOURCE.zip"
+          if (!(Test-Path $zip)) { throw "Uploaded source ZIP not found: $zip" }
+          @'
+          import hashlib, pathlib, shutil, sys, zipfile
+          archive = pathlib.Path(sys.argv[1])
+          temp = pathlib.Path(sys.argv[2])
+          expected = {
+              "01_plugins/mhw_ls_rebuild/c/world_style_menu.c": "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c",
+              "01_plugins/mhw_ls_rebuild/c/world_augment.c": "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854",
+              "01_plugins/mhw_ls_rebuild/c/world_adapter.inc": "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d",
+          }
+          with zipfile.ZipFile(archive) as z:
+              bad = z.testzip()
+              if bad: raise SystemExit(f"ZIP CRC failure: {bad}")
+              names = z.namelist()
+              if "StyleMenu/src/BUILD.txt" not in names or "StyleMenu/src/RELEASE.json" not in names:
+                  raise SystemExit("Unexpected source archive layout: expected StyleMenu/src/")
+              for name in names:
+                  p = pathlib.PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts:
+                      raise SystemExit(f"Unsafe ZIP path: {name}")
+              prefix = "StyleMenu/src/"
+              for rel, digest in expected.items():
+                  name = prefix + rel
+                  if name not in names:
+                      raise SystemExit(f"Protected source file missing: {rel}")
+                  actual = hashlib.sha256(z.read(name)).hexdigest()
+                  if actual != digest:
+                      raise SystemExit(f"Protected source file changed: {rel}; expected {digest}; got {actual}")
+              temp.mkdir(parents=True, exist_ok=True)
+              z.extractall(temp)
+          source = temp / "StyleMenu" / "src"
+          required = ["build.ps1", "prepare.py", "repack.py", "apply_patches.py",
+                      "tools/check_relocations.py", "01_plugins/mhw_ls_rebuild/Cargo.toml"]
+          for rel in required:
+              if not (source / rel).is_file():
+                  raise SystemExit(f"Required build file missing: {rel}")
+          for rel, digest in expected.items():
+              actual = hashlib.sha256((source / rel).read_bytes()).hexdigest()
+              if actual != digest: raise SystemExit(f"Protected file hash mismatch after extraction: {rel}")
+          shutil.copytree(source, pathlib.Path(sys.argv[3]), dirs_exist_ok=True)
+          print("Source ZIP SHA256:", hashlib.sha256(archive.read_bytes()).hexdigest())
+          print("Validated source root:", source)
+          print("Protected source hashes: PASS")
+          '@ | Set-Content -Path "$env:RUNNER_TEMP\verify_source.py" -Encoding utf8
+          python "$env:RUNNER_TEMP\verify_source.py" $zip "$env:RUNNER_TEMP\mhgu-source" $env:GITHUB_WORKSPACE
+
+      - name: Verify protected files after patch preparation
+        shell: pwsh
+        run: |
+          $expected = @{
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c"
+            "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d"
+          }
+          foreach ($path in $expected.Keys) {
+            $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
+            if ($actual -ne $expected[$path]) { throw "Protected file changed: $path ($actual)" }
+          }
+
+      - name: Install Rust nightly-2026-10-24 and rust-src
+        shell: pwsh
+        run: |
+          rustup toolchain install nightly-2026-10-24 --profile minimal --component rust-src
+          rustup default nightly-2026-10-24
+
+      - name: Install xPack Arm GNU Toolchain 15.2.1-1.1
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\xpack-arm.zip"
+          $dir = "$env:RUNNER_TEMP\xpack-arm"
+          Invoke-WebRequest -Uri "$env:XPACK_URL" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $bin = Join-Path $dir "xpack-arm-none-eabi-gcc-15.2.1-1.1\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+
+      - name: Install cargo-mhgu-forge 1.5.0
+        shell: pwsh
+        run: |
+          cargo install cargo-mhgu-forge --version 1.5.0
+
+      - name: Apply source patches
+        shell: pwsh
+        run: |
+          python apply_patches.py
+
+      - name: Download matching v1.3 Recomp base package
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "$env:RELEASE_URL" -OutFile "MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+
+      - name: Prepare attachment headers
+        shell: pwsh
+        run: |
+          python prepare.py MHGU_WORLD_STYLE_v1.3_Recomp.zip
+
+      - name: Build mhw_ls_rebuild.nro
+        shell: pwsh
+        run: |
+          .\build.ps1
+
+      - name: Recheck protected files and calculate hashes
+        shell: pwsh
+        run: |
+          $expected = @{
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c"
+            "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d"
+          }
+          foreach ($path in $expected.Keys) {
+            $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
+            if ($actual -ne $expected[$path]) { throw "Protected file changed: $path ($actual)" }
+          }
+          $nro = "01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro"
+          $nroHash = (Get-FileHash -Algorithm SHA256 $nro).Hash.ToLower()
+          if (([IO.File]::ReadAllBytes($nro)[16..19] -join ',') -ne '78,82,79,48') { throw "NRO0 magic missing" }
+          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_TEST.zip
+          $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_TEST.zip").Hash.ToLower()
+          @"
+          Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_SOURCE.zip").Hash.ToLower() )
+          NRO SHA256: $nroHash
+          Output ZIP SHA256: $zipHash
+          Protected source hashes:
+          $($expected.Keys | Sort-Object | ForEach-Object { "$_ = $($expected[$_])" } | Out-String)
+          Toolchain: Rust nightly-2026-10-24; cargo-mhgu-forge 1.5.0; xPack ARM GCC 15.2.1-1.1
+          Workflow run: $env:GITHUB_RUN_ID
+          Commit: $env:GITHUB_SHA
+          "@ | Set-Content -Path BUILD_PROVENANCE.txt -Encoding utf8
+
+      - name: Upload test build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WORLD_STYLE_Test_Build
+          path: |
+            MHGU_WORLD_STYLE_TEST.zip
+            BUILD_PROVENANCE.txt
+          if-no-files-found: error
+          retention-days: 30
