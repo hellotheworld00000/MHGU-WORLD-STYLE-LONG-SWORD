@@ -1,0 +1,1 @@
+Trigger readonly weapon diagnostic R2 build. Source remains the validated v1.4.11 archive; workflow applies the R2 sampling-hook fix after source verification.
