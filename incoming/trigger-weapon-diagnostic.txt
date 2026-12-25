@@ -1,0 +1,1 @@
+Trigger v1.4.11 readonly weapon diagnostic build. Source archive: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC-1.zip
