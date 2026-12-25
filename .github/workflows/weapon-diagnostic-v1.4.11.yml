@@ -105,6 +105,21 @@ jobs:
         run: |
           python tools/apply_weapon_diagnostic_r2.py
 
+      - name: Upload exact diagnostic source for offline inspection
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force source-inspect | Out-Null
+          Copy-Item "01_plugins/mhw_ls_rebuild/c/gu_adapter.c" source-inspect/
+          Copy-Item "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" source-inspect/
+          Copy-Item "01_plugins/mhw_ls_rebuild/src/lib.rs" source-inspect/
+      - name: Publish diagnostic source inspection artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WEAPON_DIAG_SOURCE_INSPECT
+          path: source-inspect/**
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Install Rust nightly-2026-10-24 and rust-src
         shell: pwsh
         run: |
