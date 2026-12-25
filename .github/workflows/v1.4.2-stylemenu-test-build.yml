@@ -4,9 +4,6 @@ on:
   push:
     branches:
       - test/stylemenu-v1.4-source-build
-    paths:
-      - MHGU_WORLD_STYLE_v1.4.zip
-      - .github/workflows/v1.4.2-stylemenu-test-build.yml
 
 permissions:
   contents: read
