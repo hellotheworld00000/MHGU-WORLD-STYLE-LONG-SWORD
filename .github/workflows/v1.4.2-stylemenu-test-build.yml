@@ -1,0 +1,140 @@
+name: Build MHGU World Style v1.4.2 StyleMenu test
+
+on:
+  push:
+    branches:
+      - test/stylemenu-v1.4-source-build
+    paths:
+      - MHGU_WORLD_STYLE_v1.4.zip
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-10-24
+      RELEASE_URL: https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip
+      XPACK_URL: https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@v4
+
+      - name: Verify uploaded source archive
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.zip"
+          if (!(Test-Path $archive)) { throw "Upload MHGU_WORLD_STYLE_v1.4.zip to this branch first." }
+          $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "ed4ecaa093f856f54a8ea3f3cb88321415ecc98410dc6a591b77c1cdd25ee19f") {
+            throw "Source archive SHA256 mismatch: $hash"
+          }
+          "SOURCE_ZIP_SHA256=$hash" | Out-File "$env:RUNNER_TEMP\provenance.env" -Append
+
+      - name: Extract StyleMenu source
+        shell: pwsh
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "mhgu-v142"
+          Expand-Archive -LiteralPath "$env:GITHUB_WORKSPACE\MHGU_WORLD_STYLE_v1.4.zip" -DestinationPath $dest
+          $src = Join-Path $dest "MHGU_WORLD_STYLE_v1.4.2_StyleMenu_SRC\StyleMenu\src"
+          if (!(Test-Path (Join-Path $src "build.ps1"))) { throw "Expected StyleMenu source tree not found." }
+          "SRC=$src" | Out-File "$env:RUNNER_TEMP\source.env" -Encoding utf8
+          $checks = @{
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "22dfb9bae3472d473cf94875bc8e862b5cdbe7e6e4a0189cfeb2664c4428f208"
+            "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "4a639519a5ba3796500a1004026f87dbd31d80746fa220ee68f5de97ba9d1b35"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "e62da5b0d358596c33b1622a3d3f2bcf67d9bf07899a9a3943d61b7519531c88"
+          }
+          foreach ($rel in $checks.Keys) {
+            $actual = (Get-FileHash (Join-Path $src $rel) -Algorithm SHA256).Hash.ToLower()
+            if ($actual -ne $checks[$rel]) { throw "Protected source changed unexpectedly: $rel ($actual)" }
+          }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Rust nightly and rust-src
+        shell: pwsh
+        run: |
+          rustup toolchain install nightly-2026-10-24 --profile minimal --component rust-src
+          rustup default nightly-2026-10-24
+
+      - name: Install xPack Arm GNU Toolchain
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\xpack-arm.zip"
+          $dir = "$env:RUNNER_TEMP\xpack-arm"
+          Invoke-WebRequest -Uri "$env:XPACK_URL" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $bin = Join-Path $dir "xpack-arm-none-eabi-gcc-15.2.1-1.1\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+          "ARM_GCC=arm-none-eabi-gcc" | Out-File "$env:GITHUB_ENV" -Append
+
+      - name: Install cargo-mhgu-forge 1.5.0
+        shell: pwsh
+        run: cargo install cargo-mhgu-forge --version 1.5.0
+
+      - name: Download and verify matching v1.3 Recomp base
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "$env:RELEASE_URL" -OutFile "$env:RUNNER_TEMP\MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+          $hash = (Get-FileHash "$env:RUNNER_TEMP\MHGU_WORLD_STYLE_v1.3_Recomp.zip" -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne "86cc68952531c1a6cd56286dc8f37f724e6d4ed45d2c6b8e6e10501c2fe1aec7") {
+            throw "Base package SHA256 mismatch: $hash"
+          }
+
+      - name: Prepare attachment data
+        shell: pwsh
+        run: |
+          $src = (Get-Content "$env:RUNNER_TEMP\source.env" | Select-String '^SRC=').ToString().Substring(4)
+          Push-Location $src
+          try { python prepare.py "$env:RUNNER_TEMP\MHGU_WORLD_STYLE_v1.3_Recomp.zip" }
+          finally { Pop-Location }
+
+      - name: Compile and validate NRO
+        shell: pwsh
+        run: |
+          $src = (Get-Content "$env:RUNNER_TEMP\source.env" | Select-String '^SRC=').ToString().Substring(4)
+          $env:ML_WORLD_COMBAT = "1"
+          $env:ML_WORLD_INPUT_VM = "1"
+          $env:ML_WORLD_PRESENTATION = "1"
+          Push-Location $src
+          try {
+            .\build.ps1
+            if ($LASTEXITCODE -ne 0) { throw "Build script failed." }
+          } finally { Pop-Location }
+
+      - name: Repack isolated test ZIP
+        shell: pwsh
+        run: |
+          $src = (Get-Content "$env:RUNNER_TEMP\source.env" | Select-String '^SRC=').ToString().Substring(4)
+          $out = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.2_StyleMenu_Test.zip"
+          Push-Location $src
+          try {
+            python repack.py "$env:RUNNER_TEMP\MHGU_WORLD_STYLE_v1.3_Recomp.zip" "01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro" $out
+            if ($LASTEXITCODE -ne 0) { throw "Repack failed." }
+          } finally { Pop-Location }
+          $nro = Join-Path $src "01_plugins\mhw_ls_rebuild\mhw_ls_rebuild.nro"
+          $nroHash = (Get-FileHash $nro -Algorithm SHA256).Hash.ToLower()
+          $zipHash = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
+          @(
+            "Source archive SHA256: ed4ecaa093f856f54a8ea3f3cb88321415ecc98410dc6a591b77c1cdd25ee19f"
+            "NRO SHA256: $nroHash"
+            "Test ZIP SHA256: $zipHash"
+            "Protected source files verified unchanged from uploaded archive."
+            "Base package SHA256: 86cc68952531c1a6cd56286dc8f37f724e6d4ed45d2c6b8e6e10501c2fe1aec7"
+          ) | Set-Content (Join-Path $env:GITHUB_WORKSPACE "BUILD_PROVENANCE.txt")
+
+      - name: Upload compiled test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WORLD_STYLE_v1.4.2_StyleMenu_Test
+          path: |
+            MHGU_WORLD_STYLE_v1.4.2_StyleMenu_Test.zip
+            BUILD_PROVENANCE.txt
+          if-no-files-found: error
