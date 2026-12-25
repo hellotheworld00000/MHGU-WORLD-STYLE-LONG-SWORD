@@ -1,4 +1,4 @@
-name: Build MHGU World Style v1.4.5 StyleMenu test
+name: Build MHGU World Style v1.4.6 StyleMenu test
 
 on:
   push:
@@ -31,7 +31,7 @@ jobs:
           $archive = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.zip"
           if (!(Test-Path $archive)) { throw "Upload MHGU_WORLD_STYLE_v1.4.zip to this branch first." }
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
-          if ($hash -ne "a549d005327c464f32172aa7c51c4369e096f9fd2b4268a7e0e5bc718ebb7857") {
+          if ($hash -ne "9b1178edd0cf5cfdc244260c8fb5d212407f98d15f69982669b65b9c5d2be157") {
             throw "Source archive SHA256 mismatch: $hash"
           }
           "SOURCE_ZIP_SHA256=$hash" | Out-File "$env:RUNNER_TEMP\provenance.env" -Append
@@ -39,19 +39,19 @@ jobs:
       - name: Extract StyleMenu source
         shell: pwsh
         run: |
-          $dest = Join-Path $env:RUNNER_TEMP "mhgu-v145"
+          $dest = Join-Path $env:RUNNER_TEMP "mhgu-v146"
           Expand-Archive -LiteralPath "$env:GITHUB_WORKSPACE\MHGU_WORLD_STYLE_v1.4.zip" -DestinationPath $dest
-          $src = Join-Path $dest "MHGU_WORLD_STYLE_v1.4.5_StyleMenu_SRC\StyleMenu\src"
-          if (!(Test-Path (Join-Path $src "build.ps1"))) { throw "Expected StyleMenu source tree not found." }
+          $src = Join-Path $dest "MHGU_WORLD_STYLE_v1.4.6_StyleMenu_SRC (5)\StyleMenu\src"
+          if (!(Test-Path (Join-Path $src "build.ps1"))) { throw "Expected v1.4.6 StyleMenu source tree not found." }
           "SRC=$src" | Out-File "$env:RUNNER_TEMP\source.env" -Encoding utf8
           $checks = @{
-            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "423497fe2853705f2b2c68042e5ffe52f9bb048bbed218d1ff7fc5376c71dc25"
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "93cab8a765aa17348235ec3d463081447a271cf1aa9165d79df80e7908925c9a"
             "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "9326eafe793879ca0d34ccaefbdf198690b7f2f680e43336ab4e9e399389ce47"
-            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "e62da5b0d358596c33b1622a3d3f2bcf67d9bf07899a9a3943d61b7519531c88"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "8a42af68ac51fdea4f87f5e9142dc5982c47fb4e1871d0f373bc9043dca342eb"
           }
           foreach ($rel in $checks.Keys) {
             $actual = (Get-FileHash (Join-Path $src $rel) -Algorithm SHA256).Hash.ToLower()
-            if ($actual -ne $checks[$rel]) { throw "Protected source changed unexpectedly: $rel ($actual)" }
+            if ($actual -ne $checks[$rel]) { throw "Source integrity check failed: $rel ($actual)" }
           }
 
       - name: Set up Python
@@ -110,11 +110,11 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "Build script failed." }
           } finally { Pop-Location }
 
-      - name: Repack isolated test ZIP
+      - name: Repack isolated v1.4.6 test ZIP
         shell: pwsh
         run: |
           $src = (Get-Content "$env:RUNNER_TEMP\source.env" | Select-String '^SRC=').ToString().Substring(4)
-          $out = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.5_StyleMenu_Test.zip"
+          $out = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.6_StyleMenu_Test.zip"
           Push-Location $src
           try {
             python repack.py "$env:RUNNER_TEMP\MHGU_WORLD_STYLE_v1.3_Recomp.zip" "01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro" $out
@@ -124,18 +124,18 @@ jobs:
           $nroHash = (Get-FileHash $nro -Algorithm SHA256).Hash.ToLower()
           $zipHash = (Get-FileHash $out -Algorithm SHA256).Hash.ToLower()
           @(
-            "Source archive SHA256: a549d005327c464f32172aa7c51c4369e096f9fd2b4268a7e0e5bc718ebb7857"
+            "Source archive SHA256: 9b1178edd0cf5cfdc244260c8fb5d212407f98d15f69982669b65b9c5d2be157"
             "NRO SHA256: $nroHash"
             "Test ZIP SHA256: $zipHash"
-            "Protected source files verified unchanged from uploaded archive."
+            "Protected build inputs verified unchanged from uploaded archive."
             "Base package SHA256: 86cc68952531c1a6cd56286dc8f37f724e6d4ed45d2c6b8e6e10501c2fe1aec7"
           ) | Set-Content (Join-Path $env:GITHUB_WORKSPACE "BUILD_PROVENANCE.txt")
 
       - name: Upload compiled test package
         uses: actions/upload-artifact@v4
         with:
-          name: MHGU_WORLD_STYLE_v1.4.5_StyleMenu_Test
+          name: MHGU_WORLD_STYLE_v1.4.6_StyleMenu_Test
           path: |
-            MHGU_WORLD_STYLE_v1.4.5_StyleMenu_Test.zip
+            MHGU_WORLD_STYLE_v1.4.6_StyleMenu_Test.zip
             BUILD_PROVENANCE.txt
           if-no-files-found: error
