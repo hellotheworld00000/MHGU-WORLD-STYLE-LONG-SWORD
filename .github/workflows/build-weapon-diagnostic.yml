@@ -32,7 +32,7 @@ jobs:
           @'
           from pathlib import Path
           from zipfile import ZipFile
-          archive = Path("incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip")
+          archive = Path("MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip")
           prefix = "StyleMenu/src/"
           with ZipFile(archive) as z:
               if z.testzip() is not None:
