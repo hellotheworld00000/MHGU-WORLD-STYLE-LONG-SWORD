@@ -1,0 +1,38 @@
+name: Inspect readonly weapon diagnostic source
+on:
+  push:
+    branches:
+      - test/weapon-diagnostic-v1.4.11
+    paths:
+      - inspect/**
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test/weapon-diagnostic-v1.4.11
+      - name: Extract exact uploaded v1.4.11 source
+        shell: pwsh
+        run: |
+          $zip = "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC-1.zip"
+          if (!(Test-Path $zip)) { throw "Source ZIP missing" }
+          $dst = "$env:RUNNER_TEMP/source"
+          Expand-Archive -Path $zip -DestinationPath $dst -Force
+          $root = Join-Path $dst "StyleMenu/src"
+          $out = "source-inspect"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          Copy-Item "$root/01_plugins/mhw_ls_rebuild/c/gu_adapter.c" $out
+          Copy-Item "$root/01_plugins/mhw_ls_rebuild/c/world_adapter.inc" $out
+          Copy-Item "$root/01_plugins/mhw_ls_rebuild/src/lib.rs" $out
+          Write-Host "=== diagnostic call sites ==="
+          Select-String -Path "$out/gu_adapter.c","$out/world_adapter.inc","$out/lib.rs" -Pattern "world_weapon_diag_tick|ml_pad_refresh|LOCAL_ACTOR|2772C4|aug_wdiag" -Context 5,12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WEAPON_DIAG_SOURCE_INSPECT
+          path: source-inspect/**
+          if-no-files-found: error
+          retention-days: 7
