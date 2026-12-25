@@ -5,7 +5,7 @@ on:
     branches:
       - test/stylemenu-v1.4-source-build
     paths:
-      - MHGU_WORLD_STYLE_v1.4.zip
+      - MHGU_WORLD_STYLE_v1.4.5.zip
 
 permissions:
   contents: read
@@ -27,8 +27,8 @@ jobs:
       - name: Verify uploaded source archive
         shell: pwsh
         run: |
-          $archive = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.zip"
-          if (!(Test-Path $archive)) { throw "Upload MHGU_WORLD_STYLE_v1.4.zip to this branch first." }
+          $archive = Join-Path $env:GITHUB_WORKSPACE "MHGU_WORLD_STYLE_v1.4.5.zip"
+          if (!(Test-Path $archive)) { throw "Upload MHGU_WORLD_STYLE_v1.4.5.zip to this branch first." }
           $hash = (Get-FileHash $archive -Algorithm SHA256).Hash.ToLower()
           if ($hash -ne "a549d005327c464f32172aa7c51c4369e096f9fd2b4268a7e0e5bc718ebb7857") {
             throw "Source archive SHA256 mismatch: $hash"
@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $dest = Join-Path $env:RUNNER_TEMP "mhgu-v145"
-          Expand-Archive -LiteralPath "$env:GITHUB_WORKSPACE\MHGU_WORLD_STYLE_v1.4.zip" -DestinationPath $dest
+          Expand-Archive -LiteralPath "$env:GITHUB_WORKSPACE\MHGU_WORLD_STYLE_v1.4.5.zip" -DestinationPath $dest
           $src = Join-Path $dest "MHGU_WORLD_STYLE_v1.4.5_StyleMenu_SRC\StyleMenu\src"
           if (!(Test-Path (Join-Path $src "build.ps1"))) { throw "Expected StyleMenu source tree not found." }
           "SRC=$src" | Out-File "$env:RUNNER_TEMP\source.env" -Encoding utf8
