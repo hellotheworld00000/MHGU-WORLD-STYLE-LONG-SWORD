@@ -47,9 +47,9 @@ jobs:
           archive = pathlib.Path(sys.argv[1])
           temp = pathlib.Path(sys.argv[2])
           expected = {
-              "01_plugins/mhw_ls_rebuild/c/world_style_menu.c": "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c",
+              "01_plugins/mhw_ls_rebuild/c/world_style_menu.c": "2be1d6a91b59c80fde491eeff96ab2bd0038693db4ec0bf4c18baff6283a49a7",
               "01_plugins/mhw_ls_rebuild/c/world_augment.c": "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854",
-              "01_plugins/mhw_ls_rebuild/c/world_adapter.inc": "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d",
+              "01_plugins/mhw_ls_rebuild/c/world_adapter.inc": "2f498dea3100842cda8b6c6aac9ed2053260e40c2df16a3dfa3be101801c66e1",
           }
           with zipfile.ZipFile(archive) as z:
               bad = z.testzip()
@@ -91,9 +91,9 @@ jobs:
         shell: pwsh
         run: |
           $expected = @{
-            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c"
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "2be1d6a91b59c80fde491eeff96ab2bd0038693db4ec0bf4c18baff6283a49a7"
             "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
-            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "2f498dea3100842cda8b6c6aac9ed2053260e40c2df16a3dfa3be101801c66e1"
           }
           foreach ($path in $expected.Keys) {
             $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
@@ -145,9 +145,9 @@ jobs:
         shell: pwsh
         run: |
           $expected = @{
-            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "dc405410757e2a2f8b2e5f3d3b694f74b27a4b9ab2d0aa382edfeb3bfd696b6c"
+            "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "2be1d6a91b59c80fde491eeff96ab2bd0038693db4ec0bf4c18baff6283a49a7"
             "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
-            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "1fad2dbf7a4738c6ac2494791c6a21bba8da039b6b814a49e9c6f57a3758549d"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "2f498dea3100842cda8b6c6aac9ed2053260e40c2df16a3dfa3be101801c66e1"
           }
           foreach ($path in $expected.Keys) {
             $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
