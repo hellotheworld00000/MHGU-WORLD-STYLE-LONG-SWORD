@@ -1,0 +1,116 @@
+name: Build v1.4.11 Weapon Identity Diagnostic
+
+on:
+  push:
+    branches:
+      - "diagnostic/weapon-identity-v1.4.11"
+    paths:
+      - "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      RUSTUP_TOOLCHAIN: nightly-2026-10-24
+      RELEASE_URL: https://github.com/CDD0321/MHGU-WORLD-STYLE-LONG-SWORD/releases/download/v1.3/MHGU_WORLD_STYLE_v1.3_Recomp.zip
+      XPACK_URL: https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
+
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Unpack v1.4.11 diagnostic source
+        shell: pwsh
+        run: |
+          @'
+          from pathlib import Path
+          from zipfile import ZipFile
+          archive = Path("incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC.zip")
+          prefix = "StyleMenu/src/"
+          with ZipFile(archive) as z:
+              if z.testzip() is not None:
+                  raise SystemExit("Source ZIP integrity check failed")
+              for item in z.infolist():
+                  if item.is_dir():
+                      continue
+                  if not item.filename.startswith(prefix):
+                      raise SystemExit("Unexpected ZIP root: " + item.filename)
+                  relative = item.filename[len(prefix):]
+                  target_rel = Path(relative)
+                  if not relative or target_rel.is_absolute() or ".." in target_rel.parts:
+                      raise SystemExit("Unsafe ZIP path: " + item.filename)
+                  target = Path.cwd() / target_rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(z.read(item))
+          required = [
+              Path("01_plugins/mhw_ls_rebuild/c/world_adapter.inc"),
+              Path("01_plugins/mhw_ls_rebuild/c/gu_adapter.c"),
+              Path("01_plugins/mhw_ls_rebuild/src/lib.rs"),
+              Path("prepare.py"), Path("build.ps1"), Path("repack.py"),
+              Path("RELEASE.json")
+          ]
+          missing = [str(p) for p in required if not p.is_file()]
+          if missing:
+              raise SystemExit("Missing source files: " + ", ".join(missing))
+          world = Path("01_plugins/mhw_ls_rebuild/c/world_adapter.inc").read_text(encoding="utf-8")
+          rust = Path("01_plugins/mhw_ls_rebuild/src/lib.rs").read_text(encoding="utf-8")
+          if "world_weapon_diag_tick" not in world or "weapon-diagnostic=readonly-v1" not in rust:
+              raise SystemExit("Diagnostic source markers are missing")
+          print("Extracted verified v1.4.11 diagnostic source")
+          '@ | python -
+
+      - name: Install Rust nightly and rust-src
+        shell: pwsh
+        run: |
+          rustup toolchain install nightly-2026-10-24 --profile minimal --component rust-src
+          rustup default nightly-2026-10-24
+
+      - name: Install xPack Arm GNU Toolchain 15.2.1-1.1
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\xpack-arm.zip"
+          $dir = "$env:RUNNER_TEMP\xpack-arm"
+          Invoke-WebRequest -Uri "$env:XPACK_URL" -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $dir -Force
+          $bin = Join-Path $dir "xpack-arm-none-eabi-gcc-15.2.1-1.1\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+
+      - name: Install cargo-mhgu-forge 1.5.0
+        shell: pwsh
+        run: cargo install cargo-mhgu-forge --version 1.5.0
+
+      - name: Apply source patches
+        shell: pwsh
+        run: python apply_patches.py
+
+      - name: Download matching v1.3 Recomp base package
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "$env:RELEASE_URL" -OutFile "MHGU_WORLD_STYLE_v1.3_Recomp.zip"
+
+      - name: Prepare attachment headers
+        shell: pwsh
+        run: python prepare.py MHGU_WORLD_STYLE_v1.3_Recomp.zip
+
+      - name: Build mhw_ls_rebuild.nro
+        shell: pwsh
+        run: .\build.ps1
+
+      - name: Repack diagnostic mod ZIP
+        shell: pwsh
+        run: |
+          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip 01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG.zip
+
+      - name: Upload diagnostic build
+        uses: actions/upload-artifact@v4
+        with:
+          name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG
+          path: |
+            MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG.zip
+            01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro
