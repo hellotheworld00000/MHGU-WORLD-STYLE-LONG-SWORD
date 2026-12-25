@@ -5,7 +5,7 @@ on:
     branches:
       - test/stylemenu-v1.4-source-build
     paths:
-      - incoming/MHGU_WORLD_STYLE_SOURCE.zip
+      - incoming/MHGU_WORLD_STYLE_v1.4.10_StyleMenu_SRC.zip
   workflow_dispatch:
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $zip = Join-Path $env:GITHUB_WORKSPACE "incoming/MHGU_WORLD_STYLE_SOURCE.zip"
+          $zip = Join-Path $env:GITHUB_WORKSPACE "incoming/MHGU_WORLD_STYLE_v1.4.10_StyleMenu_SRC.zip"
           if (!(Test-Path $zip)) { throw "Uploaded source ZIP not found: $zip" }
           @'
           import hashlib, pathlib, shutil, sys, zipfile
@@ -159,7 +159,7 @@ jobs:
           python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_TEST.zip
           $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_TEST.zip").Hash.ToLower()
           @"
-          Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_SOURCE.zip").Hash.ToLower() )
+          Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_v1.4.10_StyleMenu_SRC.zip").Hash.ToLower() )
           NRO SHA256: $nroHash
           Output ZIP SHA256: $zipHash
           Protected source hashes:
