@@ -5,7 +5,7 @@ on:
     branches:
       - test/weapon-diagnostic-v1.4.11
     paths:
-      - incoming/**
+      - incoming/r2/**
   workflow_dispatch:
 
 permissions:
