@@ -1,0 +1,1 @@
+Trigger the R4 readonly weapon diagnostic build after the verified vtable correction.
