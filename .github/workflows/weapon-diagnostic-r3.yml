@@ -1,4 +1,4 @@
-name: Build MHGU v1.4.11 readonly weapon diagnostic R3
+name: Build MHGU v1.4.11 readonly weapon diagnostic R4
 
 on:
   push:
@@ -105,10 +105,15 @@ jobs:
         run: |
           python tools/apply_weapon_diagnostic_r2.py
 
-      - name: Apply readonly weapon diagnostic R3 input-poll sampling
+      - name: Apply readonly weapon diagnostic R4 input-poll sampling
         shell: pwsh
         run: |
           python tools/apply_weapon_diagnostic_r3.py
+
+      - name: Apply readonly weapon diagnostic R4 vtable address correction
+        shell: pwsh
+        run: |
+          python tools/apply_weapon_diagnostic_r4.py
 
       - name: Upload exact diagnostic source for offline inspection
         shell: pwsh
@@ -172,7 +177,7 @@ jobs:
           $expected = @{
             "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "b790a8c537f62db06bea8f79a5d501c9ed5067108cb2b55b9c073cdc127a632f"
             "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
-            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "97d6a8b4e65c7f998f10d48f0e48678f160cc358bfcc8545b1f30e70e5a64896"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "f7ff0d0317b6b98b1c991d07be2ab8aa34cb11ee2b2edc07510b5d5c18dd3c41"
           }
           foreach ($path in $expected.Keys) {
             $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
@@ -181,7 +186,7 @@ jobs:
           $nro = "01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro"
           $nroHash = (Get-FileHash -Algorithm SHA256 $nro).Hash.ToLower()
           if (([IO.File]::ReadAllBytes($nro)[16..19] -join ',') -ne '78,82,79,48') { throw "NRO0 magic missing" }
-          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip
+          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R4.zip
           $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip").Hash.ToLower()
           @"
           Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC-1.zip").Hash.ToLower() )
@@ -197,7 +202,7 @@ jobs:
       - name: Upload test build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3_BUILD
+          name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R4_BUILD
           path: |
             MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip
             BUILD_PROVENANCE.txt
