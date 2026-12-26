@@ -1,11 +1,11 @@
-name: Build MHGU v1.4.11 readonly weapon diagnostic R2
+name: Build MHGU v1.4.11 readonly weapon diagnostic R3
 
 on:
   push:
     branches:
       - test/weapon-diagnostic-v1.4.11
     paths:
-      - incoming/**
+      - incoming/r3/**
   workflow_dispatch:
 
 permissions:
@@ -105,6 +105,11 @@ jobs:
         run: |
           python tools/apply_weapon_diagnostic_r2.py
 
+      - name: Apply readonly weapon diagnostic R3 input-poll sampling
+        shell: pwsh
+        run: |
+          python tools/apply_weapon_diagnostic_r3.py
+
       - name: Upload exact diagnostic source for offline inspection
         shell: pwsh
         run: |
@@ -115,7 +120,7 @@ jobs:
       - name: Publish diagnostic source inspection artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MHGU_WEAPON_DIAG_SOURCE_INSPECT
+          name: MHGU_WEAPON_DIAG_R3_SOURCE_INSPECT
           path: source-inspect/**
           if-no-files-found: error
           retention-days: 7
@@ -167,7 +172,7 @@ jobs:
           $expected = @{
             "01_plugins/mhw_ls_rebuild/c/world_style_menu.c" = "b790a8c537f62db06bea8f79a5d501c9ed5067108cb2b55b9c073cdc127a632f"
             "01_plugins/mhw_ls_rebuild/c/world_augment.c" = "fedb63297d6d14b08f6646c70492dfd93376d55766dd5968b11012563bc6c854"
-            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "d93ed57ef9f2f5576015fd3f60329e3dad9b84e21d59bdb2d792d5b27cec3e25"
+            "01_plugins/mhw_ls_rebuild/c/world_adapter.inc" = "97d6a8b4e65c7f998f10d48f0e48678f160cc358bfcc8545b1f30e70e5a64896"
           }
           foreach ($path in $expected.Keys) {
             $actual = (Get-FileHash -Algorithm SHA256 $path).Hash.ToLower()
@@ -176,7 +181,7 @@ jobs:
           $nro = "01_plugins/mhw_ls_rebuild/mhw_ls_rebuild.nro"
           $nroHash = (Get-FileHash -Algorithm SHA256 $nro).Hash.ToLower()
           if (([IO.File]::ReadAllBytes($nro)[16..19] -join ',') -ne '78,82,79,48') { throw "NRO0 magic missing" }
-          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2.zip
+          python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip
           $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2.zip").Hash.ToLower()
           @"
           Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC-1.zip").Hash.ToLower() )
@@ -192,7 +197,7 @@ jobs:
       - name: Upload test build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2_BUILD
+          name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3_BUILD
           path: |
             MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2.zip
             BUILD_PROVENANCE.txt
