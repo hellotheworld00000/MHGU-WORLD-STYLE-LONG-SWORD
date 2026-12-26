@@ -1,0 +1,1 @@
+Build readonly weapon diagnostic R3. Sampling moved to the local-player input polling path; no gameplay or save writes.
