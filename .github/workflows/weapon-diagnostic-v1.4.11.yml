@@ -182,7 +182,7 @@ jobs:
           $nroHash = (Get-FileHash -Algorithm SHA256 $nro).Hash.ToLower()
           if (([IO.File]::ReadAllBytes($nro)[16..19] -join ',') -ne '78,82,79,48') { throw "NRO0 magic missing" }
           python repack.py MHGU_WORLD_STYLE_v1.3_Recomp.zip $nro MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip
-          $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2.zip").Hash.ToLower()
+          $zipHash = (Get-FileHash -Algorithm SHA256 "MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip").Hash.ToLower()
           @"
           Source ZIP SHA256: $( (Get-FileHash -Algorithm SHA256 "incoming/MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_SRC-1.zip").Hash.ToLower() )
           NRO SHA256: $nroHash
@@ -199,7 +199,7 @@ jobs:
         with:
           name: MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3_BUILD
           path: |
-            MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R2.zip
+            MHGU_WORLD_STYLE_v1.4.11_WEAPON_DIAG_R3.zip
             BUILD_PROVENANCE.txt
           if-no-files-found: error
           retention-days: 30
