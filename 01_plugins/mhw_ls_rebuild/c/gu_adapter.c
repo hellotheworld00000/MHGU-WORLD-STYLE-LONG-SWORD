@@ -3,6 +3,7 @@
 #include "world_style_menu.h"
 #if ML_WORLD_COMBAT
 #include "world_core.h"
+#include "world_augment.h"
 #endif
 typedef uint32_t u32;
 typedef uintptr_t uptr;
@@ -65,6 +66,16 @@ static void ml_pad_read(void)
     uptr pad=*(uptr *)(main_base+0x2126888);if(!pad||(pad&3))return;
     int index=*(int *)(pad+0x6b60);if(index<0||index>8)return;
     u32 raw=*(u32 *)(pad+(u32)index*0xb50+0x1d0);
+    u32 raw_orig=raw;
+#if ML_WORLD_COMBAT
+    ml_aug_menu_input(raw_orig);
+    static unsigned aug_prev_vis = 0;
+    unsigned aug_vis = ml_aug_panel_visible();
+    if (aug_vis != aug_prev_vis) {
+        aug_prev_vis = aug_vis;
+        log_event("aug_panel", raw_orig, aug_vis, 0, 0);
+    }
+#endif
 #if ML_WORLD_COMBAT
     if(world_split_controls()){
         unsigned spirit=(raw&0x800) && !(raw&0x509);
@@ -74,6 +85,15 @@ static void ml_pad_read(void)
     held=((raw&0x1000)?ML_X:0)|((raw&0x2000)?ML_A:0)|((raw&0x200)?ML_R:0)|
          ((raw&0x4000)?ML_B:0)|((raw&0x8000)?ML_Y:0)|((raw&0x800)?ML_ZR:0)|
          ((raw&0x509)?ML_UI:0);
+    /* DIAGNOSTIC ONLY: raw pad bits before any split/remap, logged only on
+     * change. Hardware bits: A=0x2000 B=0x4000 Y=0x8000 X=0x1000 R=0x200
+     * ZR=0x800. `held` is the post-split ML mask, so a Y/B mis-map into A
+     * is visible by comparing raw_orig against the ML_A bit. */
+    static u32 raw_prev=0xffffffffu,raw_seen;
+    if(!raw_seen||raw_orig!=raw_prev){
+        raw_seen=1;raw_prev=raw_orig;
+        log_event("world_raw_pad",(u32)index,raw_orig,held,(u32)sample_sequence);
+    }
     pad_valid=1;
 }
 void ml_pad_refresh(void){++sample_sequence;ml_pad_read();}
@@ -484,6 +504,9 @@ static MLObservation observe(void *a,unsigned direction)
     }
     return o;
 }
+#if !ML_WORLD_COMBAT
+unsigned world_h2_available(void){return 0u;}
+#endif
 #if ML_WORLD_COMBAT
 static void *world_idle_pose_owner;
 static uptr world_native_layer(void *,u32,u32,float,float,float);
@@ -773,6 +796,9 @@ static u32 update(void *a,u32 b,u32 c,u32 d,NativeCall original)
     }
     ++update_depth;
     MLObservation o=observe(a,1);
+#if ML_WORLD_COMBAT
+    world_weapon_diag_tick(a);
+#endif
     if(sip.resume)--sip.resume;
     if(a==sip.actor&&!sip.part&&u16(a,ACTION)==87&&sip_transition(a))sip_settle(a);
     if(seen_actor!=(u32)(uptr)a){seen_actor=(u32)(uptr)a;

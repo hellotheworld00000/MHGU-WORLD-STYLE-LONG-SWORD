@@ -3,7 +3,8 @@
 use core::sync::atomic::{AtomicU32,Ordering};
 use forge::log::prelude::*;
 static BASE:AtomicU32=AtomicU32::new(0);
-unsafe extern "C" {fn ml_install(base:u32)->u32;fn ml_pad_refresh();}
+unsafe extern "C" {fn ml_install(base:u32)->u32;fn ml_pad_refresh();
+    #[cfg(ml_world_combat)] fn world_h2_optional_install();}
 
 #[forge::hook(offset=0x003D_E064)]
 fn sample_pad(object:u32)->u32{
@@ -18,12 +19,14 @@ fn main(){
     info!("[ml-rebuild] build=rebuild-b4 native_thrust_transitions=1 legacy_assets=0 scope=fade_step");
     #[cfg(ml_world_combat)]
     info!("[ml-rebuild] build=independent-world-style controller=v1.1");
+    #[cfg(ml_world_combat)]
+    info!("[ml-rebuild] weapon-diagnostic=readonly-v1 source=v1.4.11");
     #[cfg(ml_world_audio_probe)]
     info!("[ml-rebuild] audio-probe-only=1 independent_entry_deploy=0");
     #[cfg(ml_world_fx_probe)]
     info!("[ml-rebuild] fx-probe-only=1 independent_entry_deploy=0");
     #[cfg(ml_world_presentation)]
-    info!("[ml-rebuild] World Style v1.3 (Win) / by_幼刀CDD&GPT 2026/12/13");
+    info!("[ml-rebuild] World Style v1.4.11 (Win) / by_幼刀CDD&阿彦少爷 2026/12/26");
     #[cfg(all(ml_animation_preview,not(ml_attachment_preview)))]
     info!("[ml-rebuild] build=body-preview-1 scope=animation_probe combat_ready=0");
     #[cfg(ml_attachment_preview)]
@@ -32,11 +35,27 @@ fn main(){
     if installed==0 {error!("[ml-rebuild] native guards rejected; controller remains inactive");return;}
     BASE.store(base,Ordering::Relaxed);
     forge::install_hook!(base,sample_pad);
+    #[cfg(ml_world_combat)]
+    unsafe{world_h2_optional_install();}
     info!("[ml-rebuild] installed independent World style");
 }
 
 #[cfg(ml_world_combat)]
 mod credit;
+#[cfg(ml_world_combat)]
+mod cjk_font;
+
+/// forge 的 imgui 初始化回调（在字体图集锁定前、NewFrame 之前调用）。
+/// 在此加载 romfs 里的中文字体，避免渲染阶段懒加载导致 AddFont 失败而乱码。
+#[cfg(ml_world_combat)]
+#[unsafe(no_mangle)]
+pub extern "C" fn forge_onImGuiInit(
+    _ctx: *mut core::ffi::c_void,
+    _alloc: *mut core::ffi::c_void,
+    _free: *mut core::ffi::c_void,
+) {
+    cjk_font::init();
+}
 
 #[cfg(ml_world_combat)]
 static GAUGE_GLOW: AtomicU32 = AtomicU32::new(0);

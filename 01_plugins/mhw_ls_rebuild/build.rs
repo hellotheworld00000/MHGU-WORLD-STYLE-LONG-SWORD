@@ -37,7 +37,7 @@ fn main(){
     println!("cargo:rustc-check-cfg=cfg(ml_attachment_preview)");
     if preview { println!("cargo:rustc-cfg=ml_animation_preview"); }
     if attachments { println!("cargo:rustc-cfg=ml_attachment_preview"); }
-    for name in ["moveset","world_core","gu_adapter","world_style_save","world_style_menu"]{
+    for name in ["moveset","world_core","gu_adapter","world_style_save","world_style_menu","world_augment"]{
         let obj=out.join(format!("{name}.o"));
         let status=Command::new(&gcc).arg(if preview {"-DML_ANIMATION_PREVIEW=1"} else {"-DML_ANIMATION_PREVIEW=0"})
             .arg(if attachments {"-DML_ATTACHMENT_PREVIEW=1"} else {"-DML_ATTACHMENT_PREVIEW=0"})

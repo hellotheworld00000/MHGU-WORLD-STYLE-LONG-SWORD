@@ -1,4 +1,4 @@
-MHGU 世界风格太刀 v1.3 构建说明
+MHGU 世界风格太刀 v1.4 构建说明
 
 这是 Windows Recomp 插件的 C / Rust 源码。动作、音频和特效 ARC 随配套的 Recomp 安装包提供。
 源码目录保留在 ASCII 路径下。以下命令在项目根目录的 PowerShell 中运行。
