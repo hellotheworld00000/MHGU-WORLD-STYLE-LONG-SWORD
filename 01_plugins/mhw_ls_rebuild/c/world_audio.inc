@@ -21,8 +21,17 @@ static WAudioJob world_audio_jobs[16];
 static const unsigned world_audio_iai_rows[]={2,3,4,5,28,29,9};
 enum {
     WORLD_IAI_ALIAS_END=WORLD_AUDIO_REQUEST_COUNT+sizeof(world_audio_iai_rows)/sizeof(*world_audio_iai_rows),
-    WORLD_IAI_CRITICAL=WORLD_IAI_ALIAS_END, WORLD_IAI_ELEMENT, WORLD_IAI_BANK_END
+    WORLD_IAI_CRITICAL=WORLD_IAI_ALIAS_END, WORLD_IAI_ELEMENT, WORLD_IAI_BANK_END,
+    WORLD_HIT_VARIANTS=3
 };
+/* Ordinary slash-hit variants reuse existing request slots: appended
+ * rows 63-65 never voiced (v10 control row61 voiced 5x same-conditions,
+ * appended rows 0x), so registration of new rows is rejected.
+ * req42/43 = stem 25520, req51 = stem 25605; neither source is ever
+ * emitted by the plugin (row50 alone is the Iai draw), so these rows
+ * have no original trigger. Their samples (entry34/37/38) are replaced
+ * in the arc; req37 was repointed to entry44 to avoid sharing entry38. */
+static const unsigned world_hit_rows[WORLD_HIT_VARIANTS]={42,43,51};
 static unsigned world_audio_iai_alias(unsigned request)
 {
     if(world_audio_native_count>=WORLD_IAI_ALIAS_END)
@@ -91,14 +100,15 @@ static void world_iai_queue_sound(void *manager,void *bank,unsigned row,unsigned
     if(!bank)return;
     float pos[5]={point[0],point[1],point[2],0,0};
     typedef uptr (*QueueHit)(void *,void *,unsigned,uptr,const float *,int,int,int,uptr,uptr,int);
-    ((QueueHit)(main_base+0xbf07c4))(manager,bank,row,(uptr)&world_iai_sound_owner[layer],pos,0,1,1,0,0,0);
+    uptr qret=((QueueHit)(main_base+0xbf07c4))(manager,bank,row,(uptr)&world_iai_sound_owner[layer],pos,0,1,1,0,0,0);
     log_event("world_iai_impact_sound",layer<IAI_SECOND_CRIT?1:2,row,layer,(u32)(world_elapsed*1000));
+    log_event("world_iai_queue_ret",(u32)qret,row,layer,(u32)(uptr)bank);
 }
 static void world_audio_iai_contact(void *a,const float *point,unsigned phase)
 {
     void *manager=*(void **)(main_base+0x1896f38);
     if(!manager)return;
-    unsigned layered=world_audio_ready && world_audio_native_count==WORLD_IAI_BANK_END;
+    unsigned layered=world_audio_ready && world_audio_native_count>=WORLD_IAI_BANK_END;
     if(phase==1 || !layered)
         world_iai_queue_sound(manager,(void *)(uptr)word(a,0x128c),118,
                               phase==1?IAI_FIRST_CUT:IAI_SECOND_CRIT,point);
@@ -106,6 +116,46 @@ static void world_audio_iai_contact(void *a,const float *point,unsigned phase)
     world_iai_queue_sound(manager,world_audio_request,WORLD_IAI_CRITICAL,
                           phase==1?IAI_FIRST_CRIT:IAI_SECOND_CRIT,point);
     if(phase==2)world_iai_queue_sound(manager,world_audio_request,WORLD_IAI_ELEMENT,IAI_SECOND_ELEMENT,point);
+}
+
+/* Ordinary slash hit: one of three random variants (no immediate repeat),
+ * queued at the contact point like the Iai layers. A short cooldown keeps
+ * multi-hit moves from stacking voices; rotating owners let tails overlap.
+ * The native GU hit layer is ducked briefly in world_impact_mix. */
+static unsigned world_hit_sound_owner[4];
+static unsigned world_hit_last_choice,world_hit_owner_next,world_hit_rng;
+static float world_hit_last_time=-1.f;
+static unsigned world_hit_duck_actor,world_hit_duck_bank;
+static float world_hit_duck_until;
+static void world_audio_hit_contact(void *a,const float *point)
+{
+    if(!world_audio_ready||world_audio_native_count<WORLD_IAI_BANK_END)return;
+    if(world_audio_clock-world_hit_last_time<.05f)return;
+    void *manager=*(void **)(main_base+0x1896f38);
+    if(!manager)return;
+    world_hit_last_time=world_audio_clock;
+    if(!world_hit_rng)world_hit_rng=(u32)(uptr)a^sample_sequence^0x85ebca6bu;
+    unsigned r=world_hit_rng;r^=r<<13;r^=r>>17;r^=r<<5;world_hit_rng=r;
+    unsigned choice=r%(world_hit_last_choice?WORLD_HIT_VARIANTS-1:WORLD_HIT_VARIANTS);
+    if(world_hit_last_choice&&choice>=world_hit_last_choice-1)++choice;
+    world_hit_last_choice=choice+1;
+    unsigned layer=world_hit_owner_next++&3u;
+    /* v11: reuse existing slots 42/43/51 (see world_hit_rows). Queue
+     * parameters identical to the proven Iai row61 path: QueueHit,
+     * contact point, Iai owner array. v10 control removed. */
+    float pos[5]={point[0],point[1],point[2],0,0};
+    typedef uptr (*QueueHit)(void *,void *,unsigned,uptr,const float *,int,int,int,uptr,uptr,int);
+    log_event("world_hit_queue_pos",(u32)(pos[0]*10),(u32)(pos[1]*10),(u32)(pos[2]*10),
+              (u32)(uptr)&world_iai_sound_owner[layer]);
+    uptr qret=((QueueHit)(main_base+0xbf07c4))(manager,world_audio_request,
+        world_hit_rows[choice],(uptr)&world_iai_sound_owner[layer],pos,0,1,1,0,0,0);
+    void *sm=manager;
+    world_hit_duck_actor=(u32)(uptr)a;
+    world_hit_duck_bank=word(a,0x128c);
+    world_hit_duck_until=world_audio_clock+.12f;
+    log_event("world_hit_sound",choice,world_hit_rows[choice],layer,(u32)(world_audio_clock*1000));
+    log_event("world_hit_play_ret",(u32)qret,(u32)(uptr)sm,(u32)(uptr)world_audio_request,
+              (u32)(real(a,0x40)*10));
 }
 /* Hand the held sheath sound over to a single, centered draw. */
 static unsigned iai_draw_owner,iai_draw_actor;
@@ -133,6 +183,18 @@ static void (*world_original_impact_mix)(void *);
 static void world_impact_mix(void *voice)
 {
     uptr owner=word(voice,0x14);
+    /* v4 diag: log once per serial for hit owners and appended rows. */
+    if(world_audio_request && word(voice,12)==(uptr)world_audio_request){
+        static unsigned diag_serial[64];
+        unsigned serial=word(voice,52),slot=serial&63u;
+        if(diag_serial[slot]!=serial){
+            diag_serial[slot]=serial;
+            log_event("world_hit_voice_mix",word(voice,16),serial,(u32)owner,
+                      (u32)(real(voice,0x78)*1000));
+            log_event("world_hit_voice_pos",(u32)(real(voice,64)*10),
+                      (u32)(real(voice,68)*10),(u32)(real(voice,72)*10),word(voice,172));
+        }
+    }
     if(world_audio_request && word(voice,12)==(uptr)world_audio_request){
         unsigned row=word(voice,16);
         unsigned draw=owner==(uptr)&iai_draw_owner;
@@ -147,6 +209,22 @@ static void world_impact_mix(void *voice)
             set_real(voice,0x8c,aux);
             return;
         }
+    }
+    if(world_hit_duck_bank && word(voice,12)==world_hit_duck_bank &&
+       owner==world_hit_duck_actor && word(voice,16)!=118 &&
+       world_audio_clock<world_hit_duck_until){
+        /* Duck the native GU hit layer under the World hit variant.
+         * Row 118 (Iai contact) and all other banks stay untouched. */
+        static unsigned duck_serial;
+        if(duck_serial!=word(voice,52)){duck_serial=word(voice,52);
+            log_event("world_hit_duck",word(voice,16),duck_serial,(u32)owner,0);}
+        float dry=real(voice,0x78),aux=real(voice,0x8c);
+        set_real(voice,0x78,dry*.25f);
+        set_real(voice,0x8c,aux*.25f);
+        world_original_impact_mix(voice);
+        set_real(voice,0x78,dry);
+        set_real(voice,0x8c,aux);
+        return;
     }
     if(owner<(uptr)world_iai_sound_owner || owner>=(uptr)(world_iai_sound_owner+4) ||
        (owner-(uptr)world_iai_sound_owner)%sizeof(unsigned)){
@@ -303,6 +381,7 @@ static void world_audio_tick(void *a)
         world_audio_archive=((void *(*)(void *,void *,const char *,unsigned))vt[0x30/4])
             (manager,(void *)(main_base+0x2124df0),"arc/forge/world_audio",1);
         if(!world_audio_archive){world_audio_failed=1;return;}
+        log_event("build_version",14,0,0,0);
         log_event("world_audio_queued",(u32)(uptr)a,(u32)(uptr)world_audio_archive,(u32)(uptr)&world_audio_probe_command,0);
     }
     if(!world_audio_ready){
@@ -310,7 +389,8 @@ static void world_audio_tick(void *a)
         if(flags&0x50){world_audio_failed=1;log_event("world_audio_failed",(u32)(uptr)a,flags,0,0);return;}
         if(!(flags&1))return;
         unsigned n=word(world_audio_archive,0x68);void **objects=*(void ***)((uptr)world_audio_archive+0x64);
-        if((n!=WORLD_AUDIO_RESOURCE_COUNT && n!=WORLD_AUDIO_RESOURCE_COUNT+2)||!objects)return;
+        if((n!=WORLD_AUDIO_RESOURCE_COUNT-1 && n!=WORLD_AUDIO_RESOURCE_COUNT && n!=WORLD_AUDIO_RESOURCE_COUNT+2)||!objects){
+            static unsigned logged; if(!logged){logged=1;log_event("world_audio_wait",n,flags,(u32)(uptr)objects,1);} return;}
         for(unsigned i=0;i<n;++i){
             if(!objects[i])return;
             unsigned child=byte(objects[i],0x50);
@@ -319,7 +399,7 @@ static void world_audio_tick(void *a)
             if(*(uptr *)objects[i]==main_base+0x1794210&&world_resource_path((const char *)objects[i]+8,"sound/se/pl/wp/swo/world/snd_world"))
                 world_audio_request=objects[i];
         }
-        if(!world_audio_request)return;
+        if(!world_audio_request){static unsigned logged;if(!logged){logged=1;log_event("world_audio_wait",n,flags,0,2);}return;}
         world_audio_native_count=word(world_audio_request,0x68);
         if(world_audio_native_count!=WORLD_AUDIO_REQUEST_COUNT&&
            world_audio_native_count!=WORLD_IAI_ALIAS_END &&
@@ -329,6 +409,7 @@ static void world_audio_tick(void *a)
             return;
         }
         world_audio_ready=1;
+        log_event("build_version",14,1,0,0);
         log_event("world_audio_ready",(u32)(uptr)a,(u32)(uptr)world_audio_request,word(world_audio_request,0x68),0);
     }
     unsigned cmd=world_audio_probe_command;

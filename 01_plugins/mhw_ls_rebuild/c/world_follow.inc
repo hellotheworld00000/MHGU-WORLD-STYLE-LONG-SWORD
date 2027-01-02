@@ -1101,6 +1101,7 @@ static void world_follow_capture(void *a)
 }
 #if ML_WORLD_PRESENTATION
 static void world_audio_iai_contact(void *a,const float *point,unsigned phase);
+static void world_audio_hit_contact(void *a,const float *point);
 static void world_iai_impact(void *a,const float *point,unsigned phase)
 {
     world_sfx_emit(a,point,0x3fd5);
@@ -1186,6 +1187,9 @@ static u32 world_monster_query(void *manager,void *attack,void *target)
     }
 #endif
 #if ML_WORLD_PRESENTATION
+    if((own||(world.actor&&(u32)(uptr)attack==world.actor+0x3020u))&&
+       world.move!=W_BIG&&byte(attack,0xb4)==1&&word(attack,0xb0)==(u32)(uptr)target)
+        world_audio_hit_contact((void *)(uptr)world.actor,(const float *)((uptr)attack+0x20));
     if(own&&world.move==W_BIG&&byte(attack,0xb4)==1&&word(attack,0xb0)==(u32)(uptr)target){
         world_iai_contact=1;
         world_iai_impact((void *)(uptr)world.actor,(const float *)((uptr)attack+0x20),1);
